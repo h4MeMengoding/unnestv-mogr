@@ -45,11 +45,12 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
   const gA = easeInOutCubic(clamp01(t / 0.7)) * leave;
   if (gA > 0) {
     const [r, g, b] = hexToRgb(p.background);
-    const grad = ctx.createLinearGradient(0, GRADIENT.top, 0, GRADIENT.bottom);
-    grad.addColorStop(0, `rgba(${r},${g},${b},0)`);
-    grad.addColorStop(1, `rgba(${r},${g},${b},${GRADIENT.alpha * gA})`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, GRADIENT.top, W, H - GRADIENT.top);
+    // one flat row at a time: canvas gradients are dithered, and that noise bloats ProRes files several times over
+    for (let y = GRADIENT.top; y <= GRADIENT.bottom; y++) {
+      const a = (GRADIENT.alpha * gA * (y - GRADIENT.top)) / (GRADIENT.bottom - GRADIENT.top);
+      ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+      ctx.fillRect(0, y, W, 1);
+    }
   }
 
   const s = p.scale;

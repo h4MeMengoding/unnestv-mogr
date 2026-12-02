@@ -56,3 +56,12 @@ test("position right mirrors the bar to the right edge", () => {
   expect(countAlpha(data, 1800, 900, 1810, 990, (a) => a === 255)).toBeGreaterThan(0);
   expect(countAlpha(data, 110, 900, 120, 990, (a) => a === 255)).toBe(0);
 });
+
+test("background gradient is flat per row (no dithering noise that bloats ProRes files)", () => {
+  const { data } = frame((ctx) => preset.draw(ctx, 3, params()));
+  for (const y of [720, 800, 900, 1050]) {
+    const row = new Set<string>();
+    for (let x = 1000; x < 1900; x++) row.add(Array.from(data.slice((y * W + x) * 4, (y * W + x) * 4 + 4)).join());
+    expect(row.size, `row ${y}`).toBe(1);
+  }
+});

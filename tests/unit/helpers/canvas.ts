@@ -1,4 +1,4 @@
-import { GlobalFonts, createCanvas, loadImage } from "@napi-rs/canvas";
+import { type Canvas, GlobalFonts, createCanvas, loadImage } from "@napi-rs/canvas";
 import { FONTS } from "@/lib/mograph/fonts";
 import type { FontId } from "@/lib/mograph/types";
 import type { Ctx2D } from "@/lib/mograph/presets";
@@ -32,8 +32,8 @@ export function pixel(data: Uint8ClampedArray, x: number, y: number) {
 }
 
 /** Alpha channel downscaled to 240×135, for coarse visual comparison. */
-export async function smallAlpha(src: Parameters<typeof loadImage>[0] | ReturnType<typeof createCanvas>) {
-  const img = "getContext" in (src as object) ? (src as ReturnType<typeof createCanvas>) : await loadImage(src as Parameters<typeof loadImage>[0]);
+export async function smallAlpha(src: Canvas | Buffer) {
+  const img = Buffer.isBuffer(src) ? await loadImage(src) : src;
   const c = createCanvas(240, 135);
   const ctx = c.getContext("2d");
   ctx.drawImage(img as never, 0, 0, 240, 135);
