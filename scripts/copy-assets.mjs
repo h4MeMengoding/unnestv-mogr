@@ -4,9 +4,12 @@ import { join } from "node:path";
 
 const nm = "node_modules";
 const pub = "public";
+// ESM builds: the ffmpeg class worker runs as a module worker and import()s the core.
+// The class worker itself is served from public/ because bundlers break its dynamic import().
 const ffmpeg = [
-  ["@ffmpeg/core-mt/dist/umd", "ffmpeg/core-mt", ["ffmpeg-core.js", "ffmpeg-core.wasm", "ffmpeg-core.worker.js"]],
-  ["@ffmpeg/core/dist/umd", "ffmpeg/core", ["ffmpeg-core.js", "ffmpeg-core.wasm"]],
+  ["@ffmpeg/core-mt/dist/esm", "ffmpeg/core-mt", ["ffmpeg-core.js", "ffmpeg-core.wasm", "ffmpeg-core.worker.js"]],
+  ["@ffmpeg/core/dist/esm", "ffmpeg/core", ["ffmpeg-core.js", "ffmpeg-core.wasm"]],
+  ["@ffmpeg/ffmpeg/dist/esm", "ffmpeg/class", ["worker.js", "const.js", "errors.js"]],
 ];
 for (const [src, dst, files] of ffmpeg) {
   mkdirSync(join(pub, dst), { recursive: true });
