@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+html,
+body {
+  overflow-x: hidden;
+  background: #eef1f3;
+}
+
+@media (max-width: 639px) {
+  html,
+  body {
+    background: #ffffff;
+  }
+}
+
+::selection {
+  background: #c9e8dc;
+  color: #003c33;
+}
+
+.terminal-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.terminal-scrollbar::-webkit-scrollbar {
+  display: none;
+}

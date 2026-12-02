@@ -1,0 +1,9 @@
+node_modules
+.next
+public/ffmpeg
+public/fonts
+.superpowers
+test-results
+playwright-report
+*.tsbuildinfo
+next-env.d.ts
