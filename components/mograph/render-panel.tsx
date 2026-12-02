@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, X } from "lucide-react";
 import type { ToastKind } from "../feedback";
 import { clipFileName } from "../../lib/mograph/render/ffmpeg-args";
@@ -15,6 +15,8 @@ const LABEL: Record<RenderPhase, string> = { persiapan: "Menyiapkan encoder", ga
 export function RenderPanel({ params, toast }: { params: CaptionParams; toast: (kind: ToastKind, message: string) => void }) {
   const [state, setState] = useState<{ phase: RenderPhase; ratio: number; eta: number | null } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // leaving the page must not leave a render running in the background
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   async function start() {
     const ac = new AbortController();

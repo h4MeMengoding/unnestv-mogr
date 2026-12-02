@@ -47,3 +47,16 @@ test("very long text shows the overflow notice", async ({ page }) => {
   await page.getByLabel("Baris 1").fill("Sangat panjang ".repeat(20));
   await expect(page.getByText("Teks terlalu panjang")).toBeVisible();
 });
+
+test("leaving the editor mid-render cancels the render", async ({ page }) => {
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await setSlider(page, "Durasi", 4);
+  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
+  await page.getByRole("button", { name: "Render .mov" }).click();
+  await expect(page.getByRole("button", { name: "Batal" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Template saya" }).click();
+  await expect(page).toHaveURL(/\/template$/);
+  await page.waitForTimeout(12_000); // longer than a 4 s / 25 fps render takes here
+  expect(downloads).toBe(0);
+});

@@ -60,10 +60,13 @@ export async function renderClip(
     ff.on("progress", ({ progress }) => onProgress("encode", clamp01(progress)));
     const code = await ff.exec(buildArgs(p.fps), -1, { signal });
     if (code !== 0) throw new Error(`Encode gagal (kode ${code})`);
-    const data = (await ff.readFile("out.mov")) as Uint8Array;
+    // the class worker transfers a plain ArrayBuffer, so no copy is needed for the Blob
+    const data = (await ff.readFile("out.mov", "binary", { signal })) as Uint8Array<ArrayBuffer>;
+    // free the in-memory file system (PNGs + out.mov) before the Blob takes another copy
+    ff.terminate();
+    if (signal.aborted) throw aborted();
     onProgress("encode", 1);
-    // copy: the view may sit on a SharedArrayBuffer, which Blob does not accept
-    return new Blob([data.slice()], { type: "video/quicktime" });
+    return new Blob([data], { type: "video/quicktime" });
   } catch (e) {
     throw signal.aborted ? aborted() : e;
   } finally {
