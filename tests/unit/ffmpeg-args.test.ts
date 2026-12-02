@@ -22,7 +22,7 @@ test("frameCount rounds duration × fps", () => {
 test("clipFileName slugs the label to safe ASCII", () => {
   const base = PRESETS["caption-berita"].defaults;
   expect(clipFileName({ ...base, label: "Waktu & Tempat / 2026", fps: 30 })).toBe("caption-berita-waktu-tempat-2026-30fps.mov");
-  expect(clipFileName({ ...base, label: "🎉🎉", lines: ["✨"], fps: 30 })).toBe("caption-berita-klip-30fps.mov");
+  expect(clipFileName({ ...base, label: "🎉🎉", lines: ["✨"], fps: 30 })).toBe("caption-berita-clip-30fps.mov");
   expect(clipFileName({ ...base, label: "", lines: ["Danang Giri Sadewa"], fps: 25 })).toBe("caption-berita-danang-giri-sadewa-25fps.mov");
   expect(clipFileName({ ...base, label: "x".repeat(80), fps: 50 })).toBe(`caption-berita-${"x".repeat(40)}-50fps.mov`);
 });

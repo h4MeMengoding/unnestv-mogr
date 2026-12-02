@@ -4,7 +4,7 @@ import { PillGroup, Slider } from "../controls";
 import { Notice } from "../feedback";
 import { FONTS } from "../../lib/mograph/fonts";
 import { PRESETS } from "../../lib/mograph/presets";
-import { LIMITS, type CaptionParams, type FontId, type Fps, type PresetId } from "../../lib/mograph/types";
+import { LIMITS, type CaptionParams, type FontId, type Fps } from "../../lib/mograph/types";
 import { inputClass, labelClass, selectClass } from "../../lib/ui";
 
 function TextField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -31,6 +31,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
+/** Controls for one design's params. Every slider resets to the design's default on double-click. */
 export function SettingsForm({
   value: p,
   onChange,
@@ -40,53 +41,29 @@ export function SettingsForm({
   onChange: (p: CaptionParams) => void;
   overflow: boolean;
 }) {
+  const design = PRESETS[p.preset];
+  const def = design.defaults;
   const set = (patch: Partial<CaptionParams>) => onChange({ ...p, ...patch });
-  const nameTag = p.preset === "name-tag";
-
-  function switchPreset(id: PresetId) {
-    if (id === p.preset) return;
-    // new preset's look, current text kept
-    const lines = id === "name-tag" ? [p.lines[0] ?? ""] : [p.lines[0] ?? "", p.lines[1] ?? ""];
-    onChange({ ...PRESETS[id].defaults, label: p.label, lines, fps: p.fps });
-  }
-
   const setLine = (i: number, v: string) => set({ lines: p.lines.map((l, k) => (k === i ? v : l)) });
 
   return (
     <div className="space-y-5">
-      <div className="space-y-2">
-        <p className={labelClass}>Preset</p>
-        <PillGroup<PresetId>
-          label="Preset"
-          options={Object.values(PRESETS).map((x) => ({ value: x.id, label: x.name }))}
-          value={p.preset}
-          onChange={switchPreset}
-        />
-      </div>
-
       <div className="space-y-4">
-        {nameTag ? (
-          <>
-            <TextField label="Nama" value={p.lines[0] ?? ""} onChange={(v) => setLine(0, v)} />
-            <TextField label="Jabatan" value={p.label} onChange={(v) => set({ label: v })} />
-          </>
-        ) : (
-          <>
-            <TextField label="Label" value={p.label} onChange={(v) => set({ label: v })} />
-            <TextField label="Baris 1" value={p.lines[0] ?? ""} onChange={(v) => setLine(0, v)} />
-            <TextField label="Baris 2" value={p.lines[1] ?? ""} onChange={(v) => setLine(1, v)} />
-          </>
-        )}
-        {overflow && <Notice>Teks terlalu panjang, ukuran sudah diperkecil maksimal</Notice>}
+        {design.fields.lines.map((caption, i) => (
+          <TextField key={caption} label={caption} value={p.lines[i] ?? ""} onChange={(v) => setLine(i, v)} />
+        ))}
+        {design.fields.label && <TextField label={design.fields.label} value={p.label} onChange={(v) => set({ label: v })} />}
+        {overflow && <Notice>Text is too long; it has already been shrunk as far as it can go.</Notice>}
       </div>
 
       <Slider
-        label="Durasi"
+        label="Duration"
         unit="s"
         value={p.duration}
         min={LIMITS.duration.min}
         max={LIMITS.duration.max}
         onChange={(v) => set({ duration: v })}
+        onReset={() => set({ duration: def.duration })}
       />
 
       <div className="space-y-2">
@@ -99,9 +76,9 @@ export function SettingsForm({
         />
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <ColorField label="Aksen" value={p.accent} onChange={(v) => set({ accent: v })} />
-        <ColorField label="Latar" value={p.background} onChange={(v) => set({ background: v })} />
+      <div className="grid gap-2">
+        <ColorField label="Accent" value={p.accent} onChange={(v) => set({ accent: v })} />
+        <ColorField label="Background" value={p.background} onChange={(v) => set({ background: v })} />
       </div>
 
       <div>
@@ -122,37 +99,18 @@ export function SettingsForm({
         </select>
       </div>
 
-      <div className="space-y-2">
-        <p className={labelClass}>Posisi</p>
-        <PillGroup<CaptionParams["position"]>
-          label="Posisi"
-          options={[
-            { value: "left", label: "Kiri" },
-            { value: "center", label: "Tengah" },
-            { value: "right", label: "Kanan" },
-          ]}
-          value={p.position}
-          onChange={(v) => set({ position: v })}
-        />
-      </div>
-
+      <p className="text-[12px] leading-5 text-[#8b959c]">Drag the preview to move the graphic. Double-click any slider to reset it.</p>
+      <Slider label="X" unit="px" value={p.x} min={LIMITS.x.min} max={LIMITS.x.max} onChange={(v) => set({ x: v })} onReset={() => set({ x: def.x })} />
+      <Slider label="Y" unit="px" value={p.y} min={LIMITS.y.min} max={LIMITS.y.max} onChange={(v) => set({ y: v })} onReset={() => set({ y: def.y })} />
       {/* Slider rounds to integers, so scale is edited as a percentage */}
       <Slider
-        label="Ukuran"
+        label="Size"
         unit="%"
         value={Math.round(p.scale * 100)}
         min={Math.round(LIMITS.scale.min * 100)}
         max={Math.round(LIMITS.scale.max * 100)}
         onChange={(v) => set({ scale: v / 100 })}
-      />
-      <Slider
-        label="Jarak tepi"
-        unit="px"
-        value={p.margin}
-        min={LIMITS.margin.min}
-        max={LIMITS.margin.max}
-        step={5}
-        onChange={(v) => set({ margin: v })}
+        onReset={() => set({ scale: def.scale })}
       />
     </div>
   );

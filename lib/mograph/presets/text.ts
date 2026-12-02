@@ -4,6 +4,9 @@ import type { Ctx2D } from ".";
 
 export const MIN_FIT = 0.7;
 
+/** Title-safe right edge (5% of 1920): text never runs past it before shrinking. */
+export const SAFE_RIGHT = 1920 - 96;
+
 /** Shrink factor so the widest text fits maxWidth, floored at 70%. */
 export function fitFactor(widths: number[], maxWidth: number): { factor: number; overflow: boolean } {
   const widest = Math.max(0, ...widths);
@@ -22,4 +25,21 @@ export function ascent(ctx: Ctx2D, text: string) {
 export function hexToRgb(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const;
+}
+
+/** Width of `text` at the given weight and size; also leaves ctx.font set to it. */
+export function textWidth(ctx: Ctx2D, font: FontId, weight: Weight, size: number, text: string) {
+  ctx.font = fontString(font, weight, size);
+  return text ? ctx.measureText(text).width : 0;
+}
+
+export function pillPath(ctx: Ctx2D, x: number, y: number, w: number, h: number) {
+  const r = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+  ctx.lineTo(x + r, y + h);
+  ctx.arc(x + r, y + r, r, Math.PI / 2, (3 * Math.PI) / 2);
+  ctx.closePath();
 }

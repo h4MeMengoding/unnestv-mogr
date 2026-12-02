@@ -10,7 +10,7 @@ const SOURCE_URL = process.env.NEXT_PUBLIC_SOURCE_URL ?? "https://www.gnu.org/li
 
 export const metadata: Metadata = {
   title: "utv-mograph",
-  description: "Buat caption berita dan name tag transparan ProRes 4444 langsung di browser.",
+  description: "Pick a lower-third template, edit it, and render a transparent ProRes 4444 clip right in your browser.",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
 };
 
@@ -21,15 +21,15 @@ export const viewport: Viewport = {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id">
+    <html lang="en">
       <body className="min-h-screen bg-[#f5f7f8] font-[Inter,Arial,sans-serif] text-[#17171c] antialiased">
         {children}
         <footer className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-5 pb-28 pt-4 text-[12px] text-[#69737c] sm:pb-6">
           <a className="underline underline-offset-4 hover:text-[#17171c]" href={SOURCE_URL}>
-            Kode sumber (GPL-3.0)
+            Source code (GPL-3.0)
           </a>
           <a className="underline underline-offset-4 hover:text-[#17171c]" href="https://github.com/ffmpegwasm/ffmpeg.wasm">
-            Dibuat dengan ffmpeg.wasm
+            Built with ffmpeg.wasm
           </a>
         </footer>
       </body>

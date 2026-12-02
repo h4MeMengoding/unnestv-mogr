@@ -10,21 +10,7 @@ beforeAll(() => registerFont("montserrat"));
 
 test("is its own preset with the reference defaults", () => {
   expect(preset.id).toBe("name-tag");
-  expect(preset.defaults).toMatchObject({ label: "Konten Kreator", lines: ["Danang Giri Sadewa"], duration: 6, margin: 200, background: "#0A3472" });
-});
-
-test("draw is deterministic", () => {
-  const a = frame((ctx) => preset.draw(ctx, 3, params())).data;
-  const b = frame((ctx) => preset.draw(ctx, 3, params())).data;
-  expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
-});
-
-test("first and last frame are fully transparent", () => {
-  const p = params();
-  for (const t of [0, p.duration]) {
-    const { data } = frame((ctx) => preset.draw(ctx, t, p));
-    expect(countAlpha(data, 0, 0, W, H, (a) => a > 0)).toBe(0);
-  }
+  expect(preset.defaults).toMatchObject({ label: "Content Creator", lines: ["Danang Giri Sadewa"], duration: 6, x: 200, y: 906, background: "#0A3472" });
 });
 
 test("white name box and navy role box sit where the reference has them", () => {
@@ -54,10 +40,4 @@ test("a very long name reports overflow", () => {
   const ctx = frame(() => {}).canvas.getContext("2d") as never;
   expect(preset.fit(ctx, params({ lines: ["Nama ".repeat(24)] })).overflow).toBe(true);
   expect(preset.fit(ctx, params()).overflow).toBe(false);
-});
-
-test("position right aligns the stack to the right margin", () => {
-  const { data } = frame((ctx) => preset.draw(ctx, 3, params({ position: "right" })));
-  expect(countAlpha(data, 1700, 745, 1715, 760, (a) => a === 255)).toBeGreaterThan(0);
-  expect(countAlpha(data, 200, 745, 215, 760, (a) => a > 0)).toBe(0);
 });

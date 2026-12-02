@@ -2,14 +2,12 @@ import { expect, test } from "@playwright/test";
 import { probe, renderAndDownload, setSlider } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.goto("/editor?design=caption-berita");
 });
 
 test("renders a 2 s / 25 fps caption to ProRes 4444 with alpha", async ({ page }, info) => {
-  await page.getByLabel("Label").fill("Uji");
-  await setSlider(page, "Durasi", 2);
+  await page.getByLabel("Label", { exact: true }).fill("Uji");
+  await setSlider(page, "Duration", 2);
   await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
   const { path, download } = await renderAndDownload(page, info.outputDir);
   expect(download.suggestedFilename()).toBe("caption-berita-uji-25fps.mov");
@@ -18,45 +16,67 @@ test("renders a 2 s / 25 fps caption to ProRes 4444 with alpha", async ({ page }
 });
 
 test("cancel stops a render and the next render still works", async ({ page }, info) => {
-  await setSlider(page, "Durasi", 10);
+  await setSlider(page, "Duration", 10);
   await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
   await page.getByRole("button", { name: "Render .mov" }).click();
-  await page.getByRole("button", { name: "Batal" }).click({ timeout: 10_000 });
-  await expect(page.getByText("Render dibatalkan")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click({ timeout: 10_000 });
+  await expect(page.getByText("Render cancelled")).toBeVisible();
   await expect(page.getByRole("button", { name: "Render .mov" })).toBeEnabled();
 
-  await setSlider(page, "Durasi", 2);
+  await setSlider(page, "Duration", 2);
   const { path } = await renderAndDownload(page, info.outputDir);
   expect(probe(path)).toMatchObject({ nb_frames: "50", r_frame_rate: "25/1" });
 });
 
-test("the draft survives a reload", async ({ page }) => {
-  await page.getByLabel("Label").fill("Uji draft");
-  await page.waitForTimeout(800);
-  await page.reload();
-  await expect(page.getByLabel("Label")).toHaveValue("Uji draft");
-});
-
-test("name tag preset swaps the fields to Nama and Jabatan", async ({ page }) => {
-  await page.getByRole("group", { name: "Preset" }).getByRole("button", { name: "Name Tag" }).click();
-  await expect(page.getByLabel("Nama")).toBeVisible();
-  await expect(page.getByLabel("Jabatan")).toBeVisible();
+test("each design shows its own fields", async ({ page }) => {
+  await page.goto("/editor?design=name-tag");
+  await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Role", { exact: true })).toBeVisible();
+  await page.goto("/editor?design=pill-tag");
+  await expect(page.getByLabel("Text", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Role", { exact: true })).toHaveCount(0);
 });
 
 test("very long text shows the overflow notice", async ({ page }) => {
-  await page.getByLabel("Baris 1").fill("Sangat panjang ".repeat(20));
-  await expect(page.getByText("Teks terlalu panjang")).toBeVisible();
+  await page.getByLabel("Line 1").fill("Very long text ".repeat(20));
+  await expect(page.getByText("Text is too long")).toBeVisible();
+});
+
+test("double-clicking a slider resets it to the design default", async ({ page }) => {
+  await setSlider(page, "X", 500);
+  await expect(page.locator('[id="slider-X"]')).toHaveValue("500");
+  await page.locator('[id="slider-X"]').dblclick();
+  await expect(page.locator('[id="slider-X"]')).toHaveValue("110");
+});
+
+test("dragging the preview moves the graphic", async ({ page }) => {
+  const canvas = page.getByLabel("Preview, drag to move");
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + box.width / 10, box.y + box.height / 2 - box.height / 10, { steps: 5 });
+  await page.mouse.up();
+  // a tenth of the width is 192 px on the 1920 canvas
+  await expect(page.locator('[id="slider-X"]')).toHaveValue("302");
+  await expect(page.locator('[id="slider-Y"]')).toHaveValue("890");
+});
+
+test("background toggle is an icon button", async ({ page }) => {
+  const toggle = page.getByRole("button", { name: "Dark background" });
+  await expect(toggle).toHaveText("");
+  await toggle.click();
+  await expect(page.getByRole("button", { name: "Checkerboard background" })).toBeVisible();
 });
 
 test("leaving the editor mid-render cancels the render", async ({ page }) => {
   let downloads = 0;
   page.on("download", () => downloads++);
-  await setSlider(page, "Durasi", 4);
+  await setSlider(page, "Duration", 4);
   await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
   await page.getByRole("button", { name: "Render .mov" }).click();
-  await expect(page.getByRole("button", { name: "Batal" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Template saya" }).click();
-  await expect(page).toHaveURL(/\/template$/);
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Templates" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await page.waitForTimeout(12_000); // longer than a 4 s / 25 fps render takes here
   expect(downloads).toBe(0);
 });

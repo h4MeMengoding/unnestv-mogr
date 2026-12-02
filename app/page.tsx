@@ -1,101 +1,138 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { BookmarkPlus, Clapperboard } from "lucide-react";
-import { AppShell, PageHeader } from "../components/app-shell";
-import { Banner, Toasts, useToasts } from "../components/feedback";
-import { Panel } from "../components/panel";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Copy, FolderOpen, LayoutGrid, Trash2 } from "lucide-react";
+import { AppShell, EmptyState, PageHeader } from "../components/app-shell";
+import { Badge, ConfirmDialog, Notice, Toasts, useToasts } from "../components/feedback";
+import { DesignThumb } from "../components/mograph/design-thumb";
 import { nav } from "../components/mograph/nav";
-import { PreviewCanvas } from "../components/mograph/preview-canvas";
-import { RenderPanel } from "../components/mograph/render-panel";
-import { SettingsForm } from "../components/mograph/settings-form";
-import { detectCapabilities, isChromium } from "../lib/mograph/capability";
+import { api } from "../lib/mograph/api";
 import { PRESETS } from "../lib/mograph/presets";
-import { loadDraft, loadTemplates, saveDraft, saveTemplates } from "../lib/mograph/storage";
-import type { CaptionParams } from "../lib/mograph/types";
-import { button, inputClass } from "../lib/ui";
+import type { SavedTemplate } from "../lib/mograph/types";
+import { button, headingFont } from "../lib/ui";
 
-export default function Page() {
-  const [params, setParams] = useState<CaptionParams>(PRESETS["caption-berita"].defaults);
-  const [hydrated, setHydrated] = useState(false);
-  const [overflow, setOverflow] = useState(false);
-  const [warn, setWarn] = useState(false);
-  const [templateName, setTemplateName] = useState("");
+const cardClass = "min-w-0 space-y-3 rounded-2xl border border-[#e1e5e8] bg-white p-3";
+
+function SectionTitle({ children }: { children: string }) {
+  return <h2 className={`text-lg font-medium tracking-[-0.02em] text-[#17171c] ${headingFont}`}>{children}</h2>;
+}
+
+export default function Gallery() {
+  const [saved, setSaved] = useState<SavedTemplate[] | null>(null);
+  const [skipped, setSkipped] = useState(0);
+  const [deleting, setDeleting] = useState<SavedTemplate | null>(null);
   const { toasts, push, dismiss } = useToasts();
 
+  const refresh = () =>
+    api
+      .list()
+      .then(({ templates, skipped }) => {
+        setSaved(templates);
+        setSkipped(skipped);
+      })
+      .catch((e: Error) => {
+        setSaved([]);
+        push("error", `Could not load saved templates: ${e.message}`);
+      });
+
   useEffect(() => {
-    const draft = loadDraft();
-    if (draft) setParams(draft);
-    setHydrated(true);
-    setWarn(!detectCapabilities().ok || !isChromium());
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    const id = setTimeout(() => saveDraft(params), 500);
-    return () => clearTimeout(id);
-  }, [params, hydrated]);
+  async function duplicate(t: SavedTemplate) {
+    try {
+      await api.create(`${t.name} (copy)`.slice(0, 60), t.params);
+      await refresh();
+    } catch (e) {
+      push("error", `Duplicate failed: ${(e as Error).message}`);
+    }
+  }
 
-  const onFit = useCallback((o: boolean) => setOverflow(o), []);
-
-  function saveTemplate() {
-    const name = templateName.trim();
-    if (!name) return;
-    const { templates } = loadTemplates();
-    saveTemplates([...templates, { id: crypto.randomUUID(), name, savedAt: new Date().toISOString(), params }]);
-    setTemplateName("");
-    push("success", `Template "${name}" disimpan`);
+  async function remove(t: SavedTemplate) {
+    try {
+      await api.remove(t.id);
+      await refresh();
+    } catch (e) {
+      push("error", `Delete failed: ${(e as Error).message}`);
+    }
   }
 
   return (
-    <AppShell nav={nav} activeId="editor" brandIcon={<Clapperboard size={17} />}>
-      <PageHeader title="Editor" subtitle={[PRESETS[params.preset].name, "1920×1080", "ProRes 4444"]} />
-      {warn && (
-        <Banner title="Render paling lancar di Chrome/Edge desktop">
-          Browser ini mungkin lebih lambat atau tidak bisa merender. Preview tetap bisa dipakai.
-        </Banner>
+    <AppShell nav={nav} activeId="templates" brandIcon={<LayoutGrid size={17} />}>
+      <PageHeader title="Templates" subtitle={["Pick a template to start", "1920×1080", "ProRes 4444 with alpha"]} />
+
+      <section className="space-y-3">
+        <SectionTitle>Built-in</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {Object.values(PRESETS).map((d) => (
+            <article key={d.id} className={cardClass}>
+              <DesignThumb params={d.defaults} />
+              <div className="px-1">
+                <p className="text-[15px] font-semibold tracking-[-0.02em]">{d.name}</p>
+                <p className="mt-1 text-[13px] leading-5 text-[#69737c]">{d.description}</p>
+              </div>
+              <Link href={`/editor?design=${d.id}`} className={`${button.primary} w-full`}>
+                Use template
+              </Link>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <SectionTitle>My templates</SectionTitle>
+        {skipped > 0 && <Notice>Some saved templates are damaged and were skipped ({skipped}).</Notice>}
+        {saved && saved.length === 0 && (
+          <EmptyState title="No saved templates yet">Open a built-in template, edit it, then choose &quot;Save as new&quot;.</EmptyState>
+        )}
+        {saved && saved.length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {saved.map((t) => (
+              <article key={t.id} className={cardClass}>
+                <DesignThumb params={t.params} />
+                <div className="px-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="min-w-0 break-words text-[15px] font-semibold tracking-[-0.02em]">{t.name}</span>
+                    <Badge>{PRESETS[t.params.preset].name}</Badge>
+                  </div>
+                  <p className="mt-1 text-[12px] text-[#69737c]">
+                    {t.params.duration} s · {t.params.fps} fps · updated {new Date(t.updatedAt).toLocaleDateString("en-GB")}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/editor?template=${t.id}`} className={button.primary}>
+                    <FolderOpen size={14} />
+                    Open
+                  </Link>
+                  <button type="button" className={button.secondary} onClick={() => duplicate(t)}>
+                    <Copy size={14} />
+                    Duplicate
+                  </button>
+                  <button type="button" className={button.danger} onClick={() => setDeleting(t)}>
+                    <Trash2 size={14} />
+                    Delete
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete "${deleting.name}"?`}
+          body="This removes the template for everyone using this site."
+          confirmLabel="Delete"
+          icon={<Trash2 size={16} />}
+          close={(ok) => {
+            if (ok) remove(deleting);
+            setDeleting(null);
+          }}
+        />
       )}
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(340px,0.8fr)]">
-        <div className="min-w-0 space-y-5">
-          <Panel title="Preview" meta={`${params.duration} s`}>
-            <div className="p-4 sm:p-5">
-              <PreviewCanvas params={params} onFit={onFit} />
-            </div>
-          </Panel>
-          <Panel title="Render">
-            <RenderPanel params={params} toast={push} />
-          </Panel>
-        </div>
-        <div className="min-w-0 space-y-5">
-          <Panel title="Pengaturan">
-            <div className="p-4 sm:p-5">
-              <SettingsForm value={params} onChange={setParams} overflow={overflow} />
-            </div>
-          </Panel>
-          <Panel title="Simpan template">
-            <form
-              className="flex items-end gap-2 p-4 sm:p-5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                saveTemplate();
-              }}
-            >
-              <input
-                aria-label="Judul template"
-                placeholder="Judul template"
-                className={`${inputClass.replace("mt-2 ", "")} min-w-0 flex-1`}
-                value={templateName}
-                maxLength={60}
-                onChange={(e) => setTemplateName(e.target.value)}
-              />
-              <button type="submit" className={button.control} disabled={!templateName.trim()}>
-                <BookmarkPlus size={15} />
-                Simpan template
-              </button>
-            </form>
-          </Panel>
-        </div>
-      </div>
       <Toasts toasts={toasts} dismiss={dismiss} />
     </AppShell>
   );

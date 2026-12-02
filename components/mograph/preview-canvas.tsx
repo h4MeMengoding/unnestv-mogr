@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { Grid2x2, Moon, Pause, Play } from "lucide-react";
 import { loadFont } from "../../lib/mograph/fonts";
 import { PRESETS } from "../../lib/mograph/presets";
-import type { CaptionParams } from "../../lib/mograph/types";
+import { LIMITS, type CaptionParams } from "../../lib/mograph/types";
 import { button } from "../../lib/ui";
 
 const fmt = (t: number) => {
@@ -12,20 +12,28 @@ const fmt = (t: number) => {
   return `${String(m).padStart(2, "0")}:${(t - m * 60).toFixed(2).padStart(5, "0")}`;
 };
 
-const checker =
+export const checker =
   "bg-[#2a2f33] bg-[conic-gradient(#3a4045_25%,#2a2f33_0_50%,#3a4045_0_75%,#2a2f33_0)] bg-[length:24px_24px]";
 
-/** Live 1920×1080 preview drawn with the same draw() the render uses. Reports text overflow via onFit. */
+const clampTo = (v: number, r: { min: number; max: number }) => Math.round(Math.min(r.max, Math.max(r.min, v)));
+
+/**
+ * Live 1920×1080 preview drawn with the same draw() the render uses.
+ * Dragging on it moves the graphic (onMove); text overflow is reported via onFit.
+ */
 export function PreviewCanvas({
   params,
   onFit,
+  onMove,
 }: {
   params: CaptionParams;
   onFit?: (overflow: boolean) => void;
+  onMove?: (pos: { x: number; y: number }) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const paramsRef = useRef(params);
   const tRef = useRef(0);
+  const dragRef = useRef<{ px: number; py: number; x: number; y: number; scale: number } | null>(null);
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [dark, setDark] = useState(false);
@@ -73,12 +81,35 @@ export function PreviewCanvas({
   return (
     <div>
       <div className={`overflow-hidden rounded-xl border border-[#e1e5e8] ${dark ? "bg-[#101417]" : checker}`}>
-        <canvas ref={canvasRef} width={1920} height={1080} className="block aspect-video w-full" />
+        <canvas
+          ref={canvasRef}
+          width={1920}
+          height={1080}
+          aria-label="Preview, drag to move"
+          className={`block aspect-video w-full touch-none ${onMove ? "cursor-move" : ""}`}
+          onPointerDown={(e) => {
+            if (!onMove) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const scale = 1920 / e.currentTarget.getBoundingClientRect().width;
+            dragRef.current = { px: e.clientX, py: e.clientY, x: params.x, y: params.y, scale };
+          }}
+          onPointerMove={(e) => {
+            const d = dragRef.current;
+            if (!d || !onMove) return;
+            onMove({
+              x: clampTo(d.x + (e.clientX - d.px) * d.scale, LIMITS.x),
+              y: clampTo(d.y + (e.clientY - d.py) * d.scale, LIMITS.y),
+            });
+          }}
+          onPointerUp={() => (dragRef.current = null)}
+          onPointerCancel={() => (dragRef.current = null)}
+        />
       </div>
       <div className="mt-3 flex items-center gap-3">
         <button
           type="button"
-          aria-label={playing ? "Jeda" : "Putar"}
+          aria-label={playing ? "Pause" : "Play"}
+          title={playing ? "Pause" : "Play"}
           onClick={() => setPlaying(!playing)}
           className={button.secondary}
         >
@@ -86,7 +117,7 @@ export function PreviewCanvas({
         </button>
         <input
           type="range"
-          aria-label="Posisi waktu"
+          aria-label="Playhead"
           min={0}
           max={params.duration}
           step={0.01}
@@ -101,8 +132,14 @@ export function PreviewCanvas({
         <span className="shrink-0 font-mono text-[12px] tabular-nums text-[#69737c]">
           {fmt(Math.min(t, params.duration))} / {params.duration.toFixed(2).padStart(5, "0")}
         </span>
-        <button type="button" onClick={() => setDark(!dark)} className={button.secondary}>
-          {dark ? "Kotak" : "Gelap"}
+        <button
+          type="button"
+          aria-label={dark ? "Checkerboard background" : "Dark background"}
+          title={dark ? "Checkerboard background" : "Dark background"}
+          onClick={() => setDark(!dark)}
+          className={button.secondary}
+        >
+          {dark ? <Grid2x2 size={15} /> : <Moon size={15} />}
         </button>
       </div>
     </div>

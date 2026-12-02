@@ -28,6 +28,6 @@ function slug(s: string) {
 }
 
 export function clipFileName(p: CaptionParams) {
-  const name = slug(p.label) || slug(p.lines[0] ?? "") || "klip";
+  const name = slug(p.label) || slug(p.lines[0] ?? "") || "clip";
   return `${p.preset}-${name}-${p.fps}fps.mov`;
 }

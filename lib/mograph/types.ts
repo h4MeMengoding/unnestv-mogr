@@ -1,4 +1,12 @@
-export type PresetId = "caption-berita" | "name-tag";
+export type PresetId =
+  | "caption-berita"
+  | "name-tag"
+  | "breaking-bar"
+  | "minimal-line"
+  | "pill-tag"
+  | "location-tag"
+  | "quote"
+  | "corner-badge";
 
 export type FontId =
   | "montserrat"
@@ -25,17 +33,18 @@ export interface CaptionParams {
   accent: string;
   background: string;
   font: FontId;
-  position: "left" | "center" | "right";
   /** 0.6–1.6 */
   scale: number;
-  /** px from the side and bottom edges, on the 1920×1080 canvas */
-  margin: number;
+  /** anchor point in px on the 1920×1080 canvas; each design documents its anchor (usually bottom-left) */
+  x: number;
+  y: number;
 }
 
 export interface SavedTemplate {
   id: string;
   name: string;
-  savedAt: string;
+  createdAt: string;
+  updatedAt: string;
   params: CaptionParams;
 }
 
@@ -43,6 +52,7 @@ export interface SavedTemplate {
 export const LIMITS = {
   duration: { min: 2, max: 30 },
   scale: { min: 0.6, max: 1.6 },
-  margin: { min: 0, max: 400 },
+  x: { min: 0, max: 1920 },
+  y: { min: 0, max: 1080 },
   fps: [25, 30, 50, 60] as const,
 } as const;

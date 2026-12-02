@@ -1,12 +1,11 @@
 // Name tag measured from referensi/name-tag-danang.png and name-tag-martono.png (1920×1080):
 // white box x 200–1001 y 739–824 with the name, 30 px gap, navy box y 854–905 with the role.
-import { clamp01, easeOutQuart } from "../easing";
+// Anchor (x, y) = bottom-left of the role box.
+import { inOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
-import { fitFactor, fontString } from "./text";
+import { SAFE_RIGHT, fitFactor, fontString } from "./text";
 
-const W = 1920;
-const H = 1080;
 const NAME = { size: 71, boxH: 86, baseline: 11, padL: 12, padR: 34 };
 const ROLE = { size: 47, boxH: 52, baseline: 10, padL: 11, padR: 24 };
 const GAP = 29;
@@ -24,14 +23,10 @@ function boxOf(ctx: Ctx2D, p: CaptionParams, text: string, spec: typeof NAME, k:
 function fit(ctx: Ctx2D, p: CaptionParams) {
   const widths = [p.lines[0] ?? "", p.label]
     .map((text, i) => (text.trim() ? boxOf(ctx, p, text, i ? ROLE : NAME, p.scale).width : 0));
-  return fitFactor(widths, W - 2 * p.margin);
+  return fitFactor(widths, SAFE_RIGHT - p.x);
 }
 
-/** Entrance progress mirrored at the end, so what enters first leaves last. */
-function mirror(t: number, d: number, start: number) {
-  const inP = (x: number) => easeOutQuart(clamp01((x - start) / 0.5));
-  return inP(t) * inP(d - t);
-}
+const mirror = (t: number, d: number, start: number) => inOut(t, d, start);
 
 function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
   const d = p.duration;
@@ -42,7 +37,7 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
   const { factor } = fit(ctx, p);
   const k = s * factor;
 
-  const roleBottom = H - (p.margin - 26) * s;
+  const roleBottom = p.y;
   const roleTop = roleBottom - ROLE.boxH * s;
   const nameBottom = roleTop - GAP * s;
   const rows = [
@@ -53,18 +48,18 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
   for (const r of rows) {
     if (!r.text) continue;
     const { width, textOffset } = boxOf(ctx, p, r.text, r.spec, k);
-    const x0 = p.position === "right" ? W - p.margin - width : p.position === "center" ? (W - width) / 2 : p.margin;
+    const x0 = p.x;
     const h = r.spec.boxH * s;
     const boxP = mirror(t, d, r.box);
     if (boxP <= 0) continue;
     // wipe from the outer edge
     const visW = width * boxP;
-    const vx = p.position === "right" ? x0 + width - visW : x0;
+    const vx = x0;
     ctx.fillStyle = r.color;
     ctx.fillRect(vx, r.top, visW, h);
     if (r.spec === NAME) {
       ctx.fillStyle = p.accent;
-      ctx.fillRect(p.position === "right" ? x0 + width - ACCENT_W * s : x0, r.top, Math.min(ACCENT_W * s, visW), h);
+      ctx.fillRect(x0, r.top, Math.min(ACCENT_W * s, visW), h);
     }
 
     const txtP = mirror(t, d, r.txt);
@@ -78,7 +73,7 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
     ctx.textBaseline = "alphabetic";
     ctx.globalAlpha = txtP;
     ctx.fillStyle = r.ink;
-    const dx = -30 * (1 - txtP) * s * (p.position === "right" ? -1 : 1);
+    const dx = -30 * (1 - txtP) * s;
     ctx.fillText(r.text, x0 + textOffset + dx, r.top + h - r.spec.baseline * s);
     ctx.restore();
   }
@@ -87,18 +82,20 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 export const nameTag: Preset = {
   id: "name-tag",
   name: "Name Tag",
+  description: "Speaker name in a white box over a colored role box, wiping in from the left.",
+  fields: { label: "Role", lines: ["Name"] },
   defaults: {
     preset: "name-tag",
-    label: "Konten Kreator",
+    label: "Content Creator",
     lines: ["Danang Giri Sadewa"],
     duration: 6,
     fps: 50,
     accent: "#FAB400",
     background: "#0A3472",
     font: "montserrat",
-    position: "left",
     scale: 1,
-    margin: 200,
+    x: 200,
+    y: 906,
   },
   draw,
   fit,

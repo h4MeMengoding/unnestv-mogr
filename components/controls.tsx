@@ -185,6 +185,7 @@ export function Slider({
   signed = false,
   disabled = false,
   onChange,
+  onReset,
   note,
 }: {
   label: string;
@@ -196,6 +197,8 @@ export function Slider({
   signed?: boolean;
   disabled?: boolean;
   onChange: (value: number) => void;
+  /** Called on double-click of the slider or its value, e.g. to restore a default. */
+  onReset?: () => void;
   note?: string;
 }) {
   const clamp = (next: number) =>
@@ -212,6 +215,7 @@ export function Slider({
           {label}
         </label>
         <p
+          onDoubleClick={disabled ? undefined : onReset}
           className={`text-[22px] font-medium tabular-nums tracking-[-0.03em] text-[#17171c] ${headingFont}`}
         >
           {signed && value > 0 ? "+" : ""}
@@ -232,6 +236,8 @@ export function Slider({
         <input
           id={`slider-${label}`}
           type="range"
+          title={onReset ? "Double-click to reset" : undefined}
+          onDoubleClick={disabled ? undefined : onReset}
           min={min}
           max={max}
           step={step}

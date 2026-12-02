@@ -9,8 +9,8 @@ import type { CaptionParams } from "../../lib/mograph/types";
 import { button } from "../../lib/ui";
 
 // rough share of total time per phase, for one overall percentage
-const SPAN: Record<RenderPhase, [number, number]> = { persiapan: [0, 0.05], gambar: [0.05, 0.6], encode: [0.6, 1] };
-const LABEL: Record<RenderPhase, string> = { persiapan: "Menyiapkan encoder", gambar: "Menggambar frame", encode: "Encode ProRes 4444" };
+const SPAN: Record<RenderPhase, [number, number]> = { prepare: [0, 0.05], draw: [0.05, 0.6], encode: [0.6, 1] };
+const LABEL: Record<RenderPhase, string> = { prepare: "Preparing encoder", draw: "Drawing frames", encode: "Encoding ProRes 4444" };
 
 export function RenderPanel({ params, toast }: { params: CaptionParams; toast: (kind: ToastKind, message: string) => void }) {
   const [state, setState] = useState<{ phase: RenderPhase; ratio: number; eta: number | null } | null>(null);
@@ -22,7 +22,7 @@ export function RenderPanel({ params, toast }: { params: CaptionParams; toast: (
     const ac = new AbortController();
     abortRef.current = ac;
     const t0 = performance.now();
-    setState({ phase: "persiapan", ratio: 0, eta: null });
+    setState({ phase: "prepare", ratio: 0, eta: null });
     try {
       const blob = await renderClip(params, {
         signal: ac.signal,
@@ -39,10 +39,10 @@ export function RenderPanel({ params, toast }: { params: CaptionParams; toast: (
       a.download = clipFileName(params);
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000); // give the download time to start
-      toast("success", `Selesai: ${a.download} (${(blob.size / 1e6).toFixed(1)} MB)`);
+      toast("success", `Done: ${a.download} (${(blob.size / 1e6).toFixed(1)} MB)`);
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") toast("info", "Render dibatalkan");
-      else toast("error", `Render gagal: ${e instanceof Error ? e.message : String(e)}`);
+      if (e instanceof DOMException && e.name === "AbortError") toast("info", "Render cancelled");
+      else toast("error", `Render failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       abortRef.current = null;
       setState(null);
@@ -53,15 +53,15 @@ export function RenderPanel({ params, toast }: { params: CaptionParams; toast: (
   return (
     <div className="space-y-4 p-4 sm:p-5">
       <p className="text-[13px] leading-5 text-[#69737c]">
-        1920×1080 · {params.fps} fps · {params.duration} s · ProRes 4444 dengan alpha. Dirender di perangkat ini, tidak diunggah ke
-        server.
+        1920×1080 · {params.fps} fps · {params.duration} s · ProRes 4444 with alpha. Rendered on this device, nothing is
+        uploaded.
       </p>
       {state && (
         <div aria-live="polite">
           <div className="flex justify-between text-[13px]">
             <span className="text-[#17171c]">{LABEL[state.phase]}</span>
             <span className="font-mono tabular-nums text-[#69737c]">
-              {pct}%{state.eta != null && ` · sisa ~${Math.ceil(state.eta)} s`}
+              {pct}%{state.eta != null && ` · ~${Math.ceil(state.eta)} s left`}
             </span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#edf1f3]">
@@ -77,7 +77,7 @@ export function RenderPanel({ params, toast }: { params: CaptionParams; toast: (
         {state && (
           <button type="button" className={button.control} onClick={() => abortRef.current?.abort()}>
             <X size={15} />
-            Batal
+            Cancel
           </button>
         )}
       </div>

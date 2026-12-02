@@ -26,7 +26,7 @@ export async function loadFont(set: FontFaceSet, id: FontId): Promise<void> {
   try {
     await Promise.all(faces.map((face) => face.load()));
   } catch {
-    throw new Error(`Font ${f.label} gagal dimuat`);
+    throw new Error(`Font ${f.label} failed to load`);
   }
   for (const face of faces) set.add(face);
 }

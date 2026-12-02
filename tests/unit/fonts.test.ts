@@ -36,6 +36,6 @@ test("loadFont adds 400/600/700 faces once loaded", async () => {
 
 test("loadFont rejects with the font label when a file fails to load", async () => {
   const { set, added } = stubFontFace(() => Promise.reject(new Error("404")));
-  await expect(loadFont(set, "fira-sans")).rejects.toThrow("Font Fira Sans gagal dimuat");
+  await expect(loadFont(set, "fira-sans")).rejects.toThrow("Font Fira Sans failed to load");
   expect(added).toHaveLength(0);
 });

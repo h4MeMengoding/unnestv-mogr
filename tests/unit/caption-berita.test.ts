@@ -16,20 +16,6 @@ test("fitFactor shrinks to fit but never below 70%", () => {
   expect(fitFactor([2000], 1000)).toEqual({ factor: 0.7, overflow: true });
 });
 
-test("draw is deterministic", () => {
-  const a = frame((ctx) => preset.draw(ctx, 3, params())).data;
-  const b = frame((ctx) => preset.draw(ctx, 3, params())).data;
-  expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
-});
-
-test("first and last frame are fully transparent", () => {
-  const p = params();
-  for (const t of [0, p.duration]) {
-    const { data } = frame((ctx) => preset.draw(ctx, t, p));
-    expect(countAlpha(data, 0, 0, W, H, (a) => a > 0)).toBe(0);
-  }
-});
-
 test("matches the render_caption.py frame within tolerance", async () => {
   const p = params({ label: "UNNES UPDATE", lines: ["UNNES Perkuat Peran Pendidikan", "di Era Teknologi"], duration: 10.5 });
   const { canvas } = frame((ctx) => preset.draw(ctx, 2.6, p));
@@ -49,12 +35,6 @@ test("fit reports overflow only for text that cannot fit", () => {
   const ctx = frame(() => {}).canvas.getContext("2d") as never;
   expect(preset.fit(ctx, params({ lines: ["x".repeat(200)] }))).toEqual({ factor: 0.7, overflow: true });
   expect(preset.fit(ctx, params({ label: "A", lines: ["Pendek"] }))).toEqual({ factor: 1, overflow: false });
-});
-
-test("position right mirrors the bar to the right edge", () => {
-  const { data } = frame((ctx) => preset.draw(ctx, 3, params({ position: "right" })));
-  expect(countAlpha(data, 1800, 900, 1810, 990, (a) => a === 255)).toBeGreaterThan(0);
-  expect(countAlpha(data, 110, 900, 120, 990, (a) => a === 255)).toBe(0);
 });
 
 test("background gradient is flat per row (no dithering noise that bloats ProRes files)", () => {

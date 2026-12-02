@@ -137,3 +137,13 @@ The COOP/COEP headers stay.
 
 - Exact proportions, colors and easing of the 6 new designs. Keep them clean and broadcast-like, and in the same family as the v1 references.
 - The thumbnail approach: the live `draw()` on a small canvas at 480×270, paused at mid-hold, animating on hover.
+
+## 9. Calls made while building
+
+- **Internal field name stays `preset`.** `PRESETS` and `Preset` keep their names; the UI says "template". This keeps the diff small. If this is wrong, it costs a rename.
+- **Anchors.** Every design is anchored at its bottom-left, except Corner Badge, which is anchored at its top-left. Caption Berita's default is (110, 998) and Name Tag's is (200, 906), so both match v1 at their defaults.
+- **Text width limit.** Text may run up to a title-safe right edge at x = 1824 (1920 − 96) before it shrinks. This replaces v1's symmetric margin.
+- **Right and center positions are removed.** X/Y replace them. A right-aligned layout now means dragging the graphic. Mirrored variants could come back later as designs of their own.
+- **Name dialog.** "Save as new" uses its own small name dialog (`NameDialog`), because the kit's `ConfirmDialog` has no input.
+- **Damaged rows.** SQLite rows with invalid params are skipped, never thrown. The gallery shows the skipped count. They stay in the database until someone deletes them through the API.
+- **E2E database.** E2E runs use `data/e2e.db`, set by `DATABASE_PATH` in `playwright.config.ts`. A server you start by hand for the tests must use the same path.

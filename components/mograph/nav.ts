@@ -1,7 +1,7 @@
-import { Bookmark, Clapperboard } from "lucide-react";
+import { Clapperboard, LayoutGrid } from "lucide-react";
 import type { NavItem } from "../app-shell";
 
 export const nav: NavItem[] = [
-  { id: "editor", label: "Editor", href: "/", icon: Clapperboard },
-  { id: "template", label: "Template saya", href: "/template", icon: Bookmark },
+  { id: "templates", label: "Templates", href: "/", icon: LayoutGrid },
+  { id: "editor", label: "Editor", href: "/editor", icon: Clapperboard },
 ];
