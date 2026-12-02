@@ -5,6 +5,9 @@ import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import "./globals.css";
 
+// Set NEXT_PUBLIC_SOURCE_URL to the public repository before deploying (GPL: users must be able to get the source).
+const SOURCE_URL = process.env.NEXT_PUBLIC_SOURCE_URL ?? "https://www.gnu.org/licenses/gpl-3.0.html";
+
 export const metadata: Metadata = {
   title: "utv-mograph",
   description: "Buat caption berita dan name tag transparan ProRes 4444 langsung di browser.",
@@ -21,6 +24,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="id">
       <body className="min-h-screen bg-[#f5f7f8] font-[Inter,Arial,sans-serif] text-[#17171c] antialiased">
         {children}
+        <footer className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-5 pb-28 pt-4 text-[12px] text-[#69737c] sm:pb-6">
+          <a className="underline underline-offset-4 hover:text-[#17171c]" href={SOURCE_URL}>
+            Kode sumber (GPL-3.0)
+          </a>
+          <a className="underline underline-offset-4 hover:text-[#17171c]" href="https://github.com/ffmpegwasm/ffmpeg.wasm">
+            Dibuat dengan ffmpeg.wasm
+          </a>
+        </footer>
       </body>
     </html>
   );
