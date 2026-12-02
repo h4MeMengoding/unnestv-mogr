@@ -1,0 +1,139 @@
+# utv-mograph v2 — Design
+
+Amends `RENCANA.md`. Where the two disagree, this document wins.
+
+## 1. Intent
+
+The owner's feedback on v1:
+
+- The app should start from a gallery of ready-made templates. The user picks one, and only then lands in the editor. In v1 the user had to build every template by hand.
+- Users can still save their own templates.
+- All data lives in SQLite.
+- The UI is fully in English. v1 mixed Indonesian and English.
+- Every slider resets to its default on double-click.
+- The graphic can be moved freely on X and Y.
+
+## 2. Decisions (owner)
+
+| Topic | Decision |
+|---|---|
+| Storage | SQLite on the server, shared by all visitors for now. The table has a nullable `owner_id` so login can be added later. |
+| Gallery | New designs with their own layout and animation, in addition to Caption Berita and Name Tag. |
+| Position | Drag on the preview, plus X and Y sliders. X/Y replace Left/Center/Right and Edge margin. |
+| Language | Full English UI. |
+| Reset | Double-clicking any slider resets it to the design's default. |
+
+## 3. Goals, non-goals, anti-goals
+
+### Goals
+- **`/` is the gallery.** It has two sections:
+  - "Templates": the built-in designs, each with a live animated thumbnail.
+  - "My templates": the saved rows from SQLite.
+- **Opening a design:** clicking a design opens `/editor?design=<id>` with that design's defaults.
+- **Opening a saved template:** clicking a saved template opens `/editor?template=<id>`.
+- **Saving in the editor:**
+  - "Save" updates the open saved template.
+  - "Save as new" asks for a name and inserts a row.
+- **Managing saved templates:** "Duplicate" and "Delete" stay on the gallery cards.
+- **Rendering:** stays 100 % on the user's device. The server only serves the app and the template API.
+
+### Non-goals
+- Login and per-user privacy. They come later, which is why `owner_id` exists.
+- Editing built-in designs. They live in code.
+- Multi-clip timelines.
+
+### Anti-goals
+- **Losing a user's work silently.** A failed API call must show an error toast and keep the editor state.
+- **Trusting the client.** The server validates every body with `isCaptionParams` before writing.
+
+## 4. Data model
+
+### `CaptionParams`
+- `preset` becomes `design: DesignId`.
+- `position` and `margin` are removed.
+- Adds `x` and `y`, both integer px on the 1920×1080 canvas.
+  - `x` is the design's anchor point, normally the left edge of the block.
+  - `y` is the bottom edge of the block.
+  - Limits: x 0–1920, y 0–1080.
+- Lines: 1–2, as declared by each design.
+
+### `Design`
+```
+{
+  id, name, description,
+  fields: { label?: string; lines: string[] },  // field captions shown in the form, e.g. { label: "Role", lines: ["Name"] }
+  defaults: CaptionParams,
+  draw, fit
+}
+```
+
+### SQLite table
+- Engine: `better-sqlite3`.
+- File: `DATABASE_PATH`, default `data/utv-mograph.db`, gitignored.
+
+```
+templates(
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NULL,
+  name TEXT NOT NULL,
+  params TEXT NOT NULL,      -- JSON CaptionParams
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)
+```
+
+### API
+Route handlers run on the Node runtime.
+
+- `GET /api/templates`
+- `POST /api/templates` with body `{ name, params }`
+- `GET /api/templates/:id`
+- `PUT /api/templates/:id` with body `{ name?, params? }`
+- `DELETE /api/templates/:id`
+
+Rules:
+- An invalid body returns 400.
+- An unknown id returns 404.
+- `name` is 1–60 characters after trimming.
+
+### Migration
+- v1 kept data only in `localStorage`. It is not migrated; nobody has real data yet.
+- The localStorage draft is dropped. The editor's state lives in the URL plus the open template.
+- Leaving the editor with unsaved changes shows the browser's "Leave site?" prompt.
+
+## 5. Designs
+
+There are 8 designs, all at 1920×1080. Each uses `accent` and `background` and has its own in and out animation, mirrored at the end like the name tag.
+
+1. **Caption Berita** (v1): left bar, label, and 2 lines over a bottom gradient.
+2. **Name Tag** (v1): white name box over a colored role box.
+3. **Breaking Bar:** a full-width strip at the bottom. A solid accent block holds the label ("BREAKING"), and a dark strip holds one headline line. The strip wipes in from the left.
+4. **Minimal Line:** the name in white, a thin accent underline that grows from the left, and the role in smaller text that fades up.
+5. **Pill Tag:** a rounded pill in `background` with an accent dot and one line of text. It scales in from 0.9 with a fade.
+6. **Location Tag:** a small accent box with the label ("LOCATION") next to a dark box with the place name. The two boxes slide in staggered.
+7. **Quote:** a large accent quote mark, 1–2 lines of quote text, and the speaker as the label. Lines fade up one by one.
+8. **Corner Badge:** a compact box for the top corner with the label and one line. It is anchored by its top-left corner, so its default y is near the top.
+
+Every design keeps the v1 rules:
+- Empty fields leave no gap.
+- Text shrinks to at most 70 %, then shows the overflow notice.
+- Fonts must load before the render starts.
+
+## 6. Editor changes
+
+- **Preview background toggle:** an icon button (`Grid2x2` for checker, `Moon` for dark) with an aria-label, in place of the text button.
+- **Drag to move:** dragging on the preview moves x/y. Pointer coordinates map to 1920×1080, and the values are clamped. The cursor is `move`.
+- **X and Y sliders:** in px, below the font select.
+- **Double-click reset:** double-clicking any slider resets it to `design.defaults[key]`. Implemented as an `onReset` prop on the shared `Slider`.
+- **Render button:** renders exactly as in v1. The file name becomes `{design}-{slug}-{fps}fps.mov`.
+
+## 7. Hosting note
+
+SQLite needs a long-running Node server with a persistent disk, such as a VPS, Docker with a volume, Railway, or Fly. It does not work on Vercel serverless.
+
+The COOP/COEP headers stay.
+
+## 8. Left to the builder
+
+- Exact proportions, colors and easing of the 6 new designs. Keep them clean and broadcast-like, and in the same family as the v1 references.
+- The thumbnail approach: the live `draw()` on a small canvas at 480×270, paused at mid-hold, animating on hover.
