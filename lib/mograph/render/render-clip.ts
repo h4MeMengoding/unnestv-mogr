@@ -2,6 +2,7 @@ import { FFmpeg } from "@ffmpeg/ffmpeg";
 import { clamp01 } from "../easing";
 import type { CaptionParams } from "../types";
 import { buildArgs, frameCount, frameName } from "./ffmpeg-args";
+import { patchProresHeaders } from "./prores-fix";
 import type { WorkerIn, WorkerOut } from "./frames.worker";
 
 export type RenderPhase = "prepare" | "draw" | "encode";
@@ -68,6 +69,7 @@ export async function renderClip(
     // free the in-memory file system (PNGs + out.mov) before the Blob takes another copy
     ff.terminate();
     if (signal.aborted) throw aborted();
+    patchProresHeaders(data, total); // Apple/Premiere read the alpha only after this
     onProgress("encode", 1);
     return new Blob([data], { type: "video/quicktime" });
   } catch (e) {

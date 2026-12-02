@@ -7,6 +7,7 @@ import type { Ctx2D } from "../presets";
 import type { CaptionParams } from "../types";
 import { sampleTimes } from "./motion-blur";
 import { encodePng16Half } from "./png16";
+import { matchSliceEndAlpha } from "./prores-fix";
 
 /** Draw frames start, start + step, … below total. */
 export type WorkerIn = { params: CaptionParams; total: number; start: number; step: number };
@@ -63,8 +64,13 @@ scope.onmessage = async ({ data }: MessageEvent<WorkerIn>) => {
       if (out.deep) {
         const img = ctx.getImageData(0, 0, W, H, { pixelFormat: "rgba-float16" } as ImageDataSettings);
         const data = img.data as unknown as { buffer: ArrayBuffer; byteOffset: number; length: number };
-        png = (await encodePng16Half(new Uint16Array(data.buffer, data.byteOffset, data.length), W, H)).buffer as ArrayBuffer;
+        const bits = new Uint16Array(data.buffer, data.byteOffset, data.length);
+        matchSliceEndAlpha(bits, W, H);
+        png = (await encodePng16Half(bits, W, H)).buffer as ArrayBuffer;
       } else {
+        const img = ctx.getImageData(0, 0, W, H);
+        matchSliceEndAlpha(img.data, W, H);
+        ctx.putImageData(img, 0, 0);
         png = await (await out.canvas.convertToBlob({ type: "image/png" })).arrayBuffer();
       }
       post({ type: "frame", n, png }, [png]);

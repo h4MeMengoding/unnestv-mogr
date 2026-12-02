@@ -26,3 +26,16 @@ export function alphaColumn(file: string, n: number, x: number, y0: number, y1: 
   for (let y = y0; y < y1; y++) out.push(raw.readUInt16LE(((y * 1920 + x) * 4 + 3) * 2));
   return out;
 }
+
+/**
+ * Decodes with Apple's own ProRes decoder (AVFoundation: QuickTime, Premiere on macOS).
+ * ffmpeg tolerates encoder bugs that Apple does not, so alpha must be checked here too.
+ * Returns null where Apple's frameworks are not available.
+ */
+export function appleDecode(file: string, outDir: string, n: number, x: number, y0: number, y1: number) {
+  if (process.platform !== "darwin") return null;
+  const bin = `${outDir}/apple-decode`;
+  execFileSync("swiftc", ["-O", "scripts/apple-decode.swift", "-o", bin], { stdio: "ignore" });
+  const out = execFileSync(bin, [file, String(n), String(x), String(y0), String(y1)]);
+  return JSON.parse(out.toString()) as { frames: number; ok: boolean; error: string | null; corner?: number; column?: number[] };
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { alphaColumn, probe, renderAndDownload, setSlider } from "./helpers";
+import { alphaColumn, appleDecode, probe, renderAndDownload, setSlider } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/editor?design=caption-berita");
@@ -89,4 +89,17 @@ test("the transparent gradient keeps more than 8-bit precision (no banding)", as
   expect(col.every((a, i) => i === 0 || a >= col[i - 1])).toBe(true);
   // 380 rows: an 8-bit canvas can only give 221 alpha steps here
   expect(new Set(col).size).toBeGreaterThan(300);
+});
+
+test("Apple's decoder (QuickTime, Premiere) reads the alpha channel", async ({ page }, info) => {
+  test.skip(process.platform !== "darwin", "needs macOS AVFoundation");
+  await setSlider(page, "Duration", 4);
+  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
+  const { path } = await renderAndDownload(page, info.outputDir);
+  const r = appleDecode(path, info.outputDir, 50, 1500, 700, 1080)!; // t = 2 s, gradient fully in
+  expect(r.error).toBeNull();
+  expect(r).toMatchObject({ ok: true, frames: 100, corner: 0 });
+  // the gradient fades from transparent at the top to partly opaque at the bottom
+  expect(r.column![0]).toBe(0);
+  expect(r.column!.some((a) => a > 0 && a < 255)).toBe(true);
 });

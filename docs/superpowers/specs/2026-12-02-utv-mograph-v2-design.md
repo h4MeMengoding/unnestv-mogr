@@ -156,3 +156,8 @@ The COOP/COEP headers stay.
 - **Speed.**
   - Up to 4 frame workers run in parallel, and ffmpeg decodes the input with `-threads 4`.
   - Render times on an M4: 8 s @ 50 fps takes about 18 s; 30 s @ 60 fps takes about 81 s and produces 311 MB.
+- **Alpha in QuickTime and Premiere (`prores-fix.ts`).**
+  - ffmpeg.wasm bundles FFmpeg 5.1. Its `prores_ks` writes ProRes 4444 that FFmpeg decodes fine, but Apple's decoder (AVFoundation, used by QuickTime and by Premiere on macOS) shows as fully opaque or refuses to decode.
+  - Three upstream bugs cause it, all fixed in FFmpeg 7: bitstream version 0 on alpha frames, a stray `0x40` bit in the alpha byte, and a dropped final alpha run when a slice's last alpha sample differs from the one before it.
+  - Workaround: workers make the last alpha sample of every 128×16 slice equal its left neighbour, and after encoding every frame header is patched (version 1, clean alpha byte, bt709 colour codes).
+  - Verified with Apple's decoder (`scripts/apple-decode.swift`, used by the e2e test on macOS). Remove the workaround once ffmpeg.wasm ships FFmpeg 7 or later.
