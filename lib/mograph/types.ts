@@ -38,3 +38,11 @@ export interface SavedTemplate {
   savedAt: string;
   params: CaptionParams;
 }
+
+/** Allowed ranges, shared by validation and the form controls. */
+export const LIMITS = {
+  duration: { min: 2, max: 30 },
+  scale: { min: 0.6, max: 1.6 },
+  margin: { min: 0, max: 400 },
+  fps: [25, 30, 50, 60] as const,
+} as const;
