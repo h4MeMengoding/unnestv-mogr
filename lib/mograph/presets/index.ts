@@ -1,5 +1,6 @@
 import type { CaptionParams, PresetId } from "../types";
 import { captionBerita } from "./caption-berita";
+import { nameTag } from "./name-tag";
 
 export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -14,5 +15,5 @@ export interface Preset {
 
 export const PRESETS: Record<PresetId, Preset> = {
   "caption-berita": captionBerita,
-  "name-tag": captionBerita, // replaced in Task 6
+  "name-tag": nameTag,
 };
