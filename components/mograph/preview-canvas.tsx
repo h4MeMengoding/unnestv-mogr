@@ -34,7 +34,8 @@ export function PreviewCanvas({
   const paramsRef = useRef(params);
   const tRef = useRef(0);
   const dragRef = useRef<{ px: number; py: number; x: number; y: number; scale: number } | null>(null);
-  const [t, setT] = useState(0);
+  const scrubRef = useRef<HTMLInputElement>(null);
+  const clockRef = useRef<HTMLSpanElement>(null);
   const [playing, setPlaying] = useState(true);
   const [dark, setDark] = useState(false);
   const [loadedFont, setLoadedFont] = useState<string | null>(null);
@@ -64,12 +65,12 @@ export function PreviewCanvas({
     let last = performance.now();
     const tick = (now: number) => {
       const p = paramsRef.current;
-      if (playing) {
-        tRef.current = (tRef.current + (now - last) / 1000) % p.duration;
-        setT(tRef.current);
-      }
+      if (playing) tRef.current = (tRef.current + (now - last) / 1000) % p.duration;
       tRef.current = Math.min(tRef.current, p.duration);
       last = now;
+      // scrubber and clock are updated directly: a React render per frame competes with drawing
+      if (scrubRef.current) scrubRef.current.value = String(tRef.current);
+      if (clockRef.current) clockRef.current.textContent = `${fmt(tRef.current)} / ${p.duration.toFixed(2).padStart(5, "0")}`;
       ctx.clearRect(0, 0, 1920, 1080);
       PRESETS[p.preset].draw(ctx, tRef.current, p);
       frame = requestAnimationFrame(tick);
@@ -119,18 +120,18 @@ export function PreviewCanvas({
           type="range"
           aria-label="Playhead"
           min={0}
+          ref={scrubRef}
           max={params.duration}
           step={0.01}
-          value={Math.min(t, params.duration)}
+          defaultValue={0}
           onChange={(e) => {
             setPlaying(false);
             tRef.current = Number(e.target.value);
-            setT(tRef.current);
           }}
           className="min-w-0 flex-1 accent-[#003c33]"
         />
-        <span className="shrink-0 font-mono text-[12px] tabular-nums text-[#69737c]">
-          {fmt(Math.min(t, params.duration))} / {params.duration.toFixed(2).padStart(5, "0")}
+        <span ref={clockRef} className="shrink-0 font-mono text-[12px] tabular-nums text-[#69737c]">
+          {fmt(0)} / {params.duration.toFixed(2).padStart(5, "0")}
         </span>
         <button
           type="button"

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { probe, renderAndDownload, setSlider } from "./helpers";
+import { alphaColumn, probe, renderAndDownload, setSlider } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/editor?design=caption-berita");
@@ -79,4 +79,14 @@ test("leaving the editor mid-render cancels the render", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await page.waitForTimeout(12_000); // longer than a 4 s / 25 fps render takes here
   expect(downloads).toBe(0);
+});
+
+test("the transparent gradient keeps more than 8-bit precision (no banding)", async ({ page }, info) => {
+  await setSlider(page, "Duration", 4);
+  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
+  const { path } = await renderAndDownload(page, info.outputDir);
+  const col = alphaColumn(path, 50, 1500, 700, 1080); // t = 2 s, gradient fully in
+  expect(col.every((a, i) => i === 0 || a >= col[i - 1])).toBe(true);
+  // 380 rows: an 8-bit canvas can only give 221 alpha steps here
+  expect(new Set(col).size).toBeGreaterThan(300);
 });

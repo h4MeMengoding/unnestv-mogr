@@ -5,7 +5,7 @@ import { buildArgs, clipFileName, frameCount } from "@/lib/mograph/render/ffmpeg
 test("buildArgs encodes PNG frames to ProRes 4444 with alpha and bt709 tags", () => {
   expect(buildArgs(50)).toEqual([
     "-filter_threads", "1",
-    "-framerate", "50", "-i", "f%05d.png",
+    "-threads", "4", "-framerate", "50", "-i", "f%05d.png",
     "-vf", "scale=out_color_matrix=bt709:out_range=tv",
     "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "16", "-vendor", "apl0",
     "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",

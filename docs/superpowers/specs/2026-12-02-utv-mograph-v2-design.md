@@ -147,3 +147,12 @@ The COOP/COEP headers stay.
 - **Name dialog.** "Save as new" uses its own small name dialog (`NameDialog`), because the kit's `ConfirmDialog` has no input.
 - **Damaged rows.** SQLite rows with invalid params are skipped, never thrown. The gallery shows the skipped count. They stay in the database until someone deletes them through the API.
 - **E2E database.** E2E runs use `data/e2e.db`, set by `DATABASE_PATH` in `playwright.config.ts`. A server you start by hand for the tests must use the same path.
+- **Render precision (fix for gradient banding in QuickTime).**
+  - Workers draw on a `float16` canvas and send 16-bit PNGs (`lib/mograph/render/png16.ts`). An 8-bit canvas gives only 221 alpha steps on the caption gradient; this pipeline gives 380, one per row.
+  - Partial transparency is drawn with `globalAlpha`, because alpha inside `rgba()` strings is rounded to 8 bits.
+  - If the browser has no `float16` canvas, it falls back to the 8-bit PNG path.
+- **Motion blur.** During the first and last 1.4 s of a clip, each frame averages 8 sub-frames over a trailing 180° shutter (`motion-blur.ts`). Held frames are drawn once.
+- **Easing.** Entrances use `smoothOut = cubic-bezier(0.16, 1, 0.3, 1)` over 0.7 s, mirrored for exits.
+- **Speed.**
+  - Up to 4 frame workers run in parallel, and ffmpeg decodes the input with `-threads 4`.
+  - Render times on an M4: 8 s @ 50 fps takes about 18 s; 30 s @ 60 fps takes about 81 s and produces 311 MB.

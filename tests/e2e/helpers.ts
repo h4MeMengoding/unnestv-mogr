@@ -18,3 +18,11 @@ export async function renderAndDownload(page: Page, dir: string): Promise<{ path
   await download.saveAs(path);
   return { path, download };
 }
+
+/** Alpha (0–65535) down one pixel column of frame n, decoded at 16 bits per channel. */
+export function alphaColumn(file: string, n: number, x: number, y0: number, y1: number) {
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `select=eq(n\\,${n})`, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba64le", "-"], { maxBuffer: 64 << 20 });
+  const out: number[] = [];
+  for (let y = y0; y < y1; y++) out.push(raw.readUInt16LE(((y * 1920 + x) * 4 + 3) * 2));
+  return out;
+}

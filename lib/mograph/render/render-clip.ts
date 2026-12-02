@@ -16,7 +16,7 @@ export async function renderClip(
   const { onProgress, signal } = opts;
   const total = frameCount(p.duration, p.fps);
   const ff = new FFmpeg();
-  let worker: Worker | undefined;
+  const workers: Worker[] = [];
   try {
     if (signal.aborted) throw aborted();
     onProgress("prepare", 0);
@@ -33,8 +33,9 @@ export async function renderClip(
       { signal },
     );
 
-    worker = new Worker(new URL("./frames.worker.ts", import.meta.url), { type: "module" });
-    const w = worker;
+    // frames are independent, so several workers draw and PNG-encode them in parallel (frame n goes to worker n % count)
+    const count = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
+    for (let k = 0; k < count; k++) workers.push(new Worker(new URL("./frames.worker.ts", import.meta.url), { type: "module" }));
     await new Promise<void>((resolve, reject) => {
       let written = 0;
       let failed = false;
@@ -43,18 +44,20 @@ export async function renderClip(
         reject(e);
       };
       signal.addEventListener("abort", () => fail(aborted()), { once: true });
-      w.onerror = (e) => fail(new Error(e.message || "Frame worker failed"));
-      w.onmessage = ({ data }: MessageEvent<WorkerOut>) => {
-        if (failed) return;
-        if (data.type === "error") return fail(new Error(data.message));
-        if (data.type !== "frame") return;
-        ff.writeFile(frameName(data.n), new Uint8Array(data.png)).then(() => {
-          written++;
-          onProgress("draw", written / total);
-          if (written === total) resolve();
-        }, fail);
-      };
-      w.postMessage({ params: p, total } satisfies WorkerIn);
+      workers.forEach((w, k) => {
+        w.onerror = (e) => fail(new Error(e.message || "Frame worker failed"));
+        w.onmessage = ({ data }: MessageEvent<WorkerOut>) => {
+          if (failed) return;
+          if (data.type === "error") return fail(new Error(data.message));
+          if (data.type !== "frame") return;
+          ff.writeFile(frameName(data.n), new Uint8Array(data.png)).then(() => {
+            written++;
+            onProgress("draw", written / total);
+            if (written === total) resolve();
+          }, fail);
+        };
+        w.postMessage({ params: p, total, start: k, step: count } satisfies WorkerIn);
+      });
     });
 
     ff.on("progress", ({ progress }) => onProgress("encode", clamp01(progress)));
@@ -71,7 +74,7 @@ export async function renderClip(
     throw signal.aborted ? aborted() : e;
   } finally {
     // terminating the ffmpeg worker frees its whole in-memory file system
-    worker?.terminate();
+    for (const w of workers) w.terminate();
     ff.terminate();
   }
 }

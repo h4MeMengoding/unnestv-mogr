@@ -1,8 +1,8 @@
 // Port of referensi/render_caption.py (design C). Anchor (x, y) = bottom-left of the accent bar.
-import { clamp01, easeInOutCubic, easeOutQuart } from "../easing";
+import { clamp01, easeInOutCubic, smoothOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
-import { SAFE_RIGHT, ascent, fitFactor, fontString, hexToRgb } from "./text";
+import { SAFE_RIGHT, ascent, fitFactor, fontString } from "./text";
 
 const W = 1920;
 const H = 1080;
@@ -44,20 +44,21 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 
   const gA = easeInOutCubic(clamp01(t / 0.7)) * leave;
   if (gA > 0) {
-    const [r, g, b] = hexToRgb(p.background);
-    // one flat row at a time: canvas gradients are dithered, and that noise bloats ProRes files several times over
+    // one flat row at a time: canvas gradients are dithered, and that noise bloats ProRes files several times over.
+    // Alpha goes through globalAlpha because rgba() strings are rounded to 8 bits even on a float16 canvas.
+    ctx.fillStyle = p.background;
     for (let y = GRADIENT.top; y <= GRADIENT.bottom; y++) {
-      const a = (GRADIENT.alpha * gA * (y - GRADIENT.top)) / (GRADIENT.bottom - GRADIENT.top);
-      ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+      ctx.globalAlpha = (GRADIENT.alpha * gA * (y - GRADIENT.top)) / (GRADIENT.bottom - GRADIENT.top);
       ctx.fillRect(0, y, W, 1);
     }
+    ctx.globalAlpha = 1;
   }
 
   const s = p.scale;
   const anchorY = p.y;
   const barX = p.x;
 
-  const barH = BAR_H * s * easeOutQuart(clamp01(t / 0.55)) * leave;
+  const barH = BAR_H * s * smoothOut(clamp01(t / 0.7)) * leave;
   if (barH > 0) {
     ctx.fillStyle = p.accent;
     ctx.fillRect(barX, anchorY - barH, BAR_W * s, barH);
@@ -77,7 +78,7 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
   ctx.textBaseline = "alphabetic";
   const n = list.length;
   list.forEach((part, i) => {
-    const pIn = easeOutQuart(clamp01((t - 0.12 - 0.09 * i) / 0.6));
+    const pIn = smoothOut(clamp01((t - 0.12 - 0.09 * i) / 0.75));
     const pOut = easeInOutCubic(clamp01((d - t - 0.03 * (n - 1 - i)) / 0.4));
     const a = pIn * pOut;
     if (a <= 0) return;

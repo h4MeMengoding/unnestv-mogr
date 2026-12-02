@@ -2,7 +2,7 @@
 import { inOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
-import { SAFE_RIGHT, fitFactor, hexToRgb, textWidth } from "./text";
+import { SAFE_RIGHT, fitFactor, textWidth } from "./text";
 
 const LINE = { size: 46, step: 60 };
 const SPEAKER = 30;
@@ -33,10 +33,12 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 
   const pa = inOut(t, d, 0, 0.4);
   if (pa <= 0) return;
-  const [r, g, b] = hexToRgb(p.background);
-  ctx.fillStyle = `rgba(${r},${g},${b},${0.82 * pa})`;
+  // globalAlpha, not an rgba() string: rgba alpha is rounded to 8 bits
+  ctx.fillStyle = p.background;
+  ctx.globalAlpha = 0.82 * pa;
   const panelTop = markBase - 110 * s;
   ctx.fillRect(p.x - PAD * s, panelTop, maxW + 2 * PAD * s, p.y + 30 * s - panelTop);
+  ctx.globalAlpha = 1;
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
