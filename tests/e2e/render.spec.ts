@@ -1,23 +1,23 @@
 import { expect, test } from "@playwright/test";
-import { alphaColumn, appleDecode, probe, renderAndDownload, setSlider } from "./helpers";
+import { alphaColumn, appleDecode, openTab, probe, renderAndDownload, setFps, setSlider } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/editor?design=caption-berita");
 });
 
 test("renders a 2 s / 25 fps caption to ProRes 4444 with alpha", async ({ page }, info) => {
-  await page.getByLabel("Label", { exact: true }).fill("Uji");
+  await page.getByLabel("Line 1", { exact: true }).fill("Uji");
   await setSlider(page, "Duration", 2);
-  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
+  await setFps(page, 25);
   const { path, download } = await renderAndDownload(page, info.outputDir);
-  expect(download.suggestedFilename()).toBe("caption-berita-uji-25fps.mov");
+  expect(download.suggestedFilename()).toBe("uji.mov");
   expect(probe(path)).toMatchObject({ codec_name: "prores", profile: "4444", width: 1920, height: 1080, r_frame_rate: "25/1", nb_frames: "50" });
   expect(probe(path).pix_fmt).toMatch(/^yuva444p/);
 });
 
 test("cancel stops a render and the next render still works", async ({ page }, info) => {
   await setSlider(page, "Duration", 10);
-  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
+  await setFps(page, 25);
   await page.getByRole("button", { name: "Render .mov" }).click();
   await page.getByRole("button", { name: "Cancel" }).click({ timeout: 10_000 });
   await expect(page.getByText("Render cancelled")).toBeVisible();
@@ -29,12 +29,13 @@ test("cancel stops a render and the next render still works", async ({ page }, i
 });
 
 test("each design shows its own fields", async ({ page }) => {
-  await page.goto("/editor?design=name-tag");
-  await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Role", { exact: true })).toBeVisible();
+  await page.goto("/editor?design=lt-formal-3");
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Institution", exact: true })).toBeVisible();
   await page.goto("/editor?design=pill-tag");
-  await expect(page.getByLabel("Text", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Role", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Text", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveCount(0);
 });
 
 test("very long text shows the overflow notice", async ({ page }) => {
@@ -57,22 +58,26 @@ test("dragging the preview moves the graphic", async ({ page }) => {
   await page.mouse.move(box.x + box.width / 2 + box.width / 10, box.y + box.height / 2 - box.height / 10, { steps: 5 });
   await page.mouse.up();
   // a tenth of the width is 192 px on the 1920 canvas
+  await openTab(page, "Layout");
   await expect(page.locator('[id="slider-X"]')).toHaveValue("302");
-  await expect(page.locator('[id="slider-Y"]')).toHaveValue("890");
+  await expect(page.locator('[id="slider-Y"]')).toHaveValue("864");
 });
 
-test("background toggle is an icon button", async ({ page }) => {
-  const toggle = page.getByRole("button", { name: "Dark background" });
-  await expect(toggle).toHaveText("");
-  await toggle.click();
-  await expect(page.getByRole("button", { name: "Checkerboard background" })).toBeVisible();
+test("background is picked with two swatch buttons, transparent first", async ({ page }) => {
+  const transparent = page.getByRole("button", { name: "Transparent background" });
+  const dark = page.getByRole("button", { name: "Dark background" });
+  await expect(dark).toHaveText("");
+  await expect(transparent).toHaveAttribute("aria-pressed", "true");
+  await dark.click();
+  await expect(dark).toHaveAttribute("aria-pressed", "true");
+  await expect(transparent).toHaveAttribute("aria-pressed", "false");
 });
 
 test("leaving the editor mid-render cancels the render", async ({ page }) => {
   let downloads = 0;
   page.on("download", () => downloads++);
   await setSlider(page, "Duration", 4);
-  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
+  await setFps(page, 25);
   await page.getByRole("button", { name: "Render .mov" }).click();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Templates" }).click();
@@ -83,7 +88,7 @@ test("leaving the editor mid-render cancels the render", async ({ page }) => {
 
 test("the transparent gradient keeps more than 8-bit precision (no banding)", async ({ page }, info) => {
   await setSlider(page, "Duration", 4);
-  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
+  await setFps(page, 25);
   const { path } = await renderAndDownload(page, info.outputDir);
   const col = alphaColumn(path, 50, 1500, 700, 1080); // t = 2 s, gradient fully in
   expect(col.every((a, i) => i === 0 || a >= col[i - 1])).toBe(true);
@@ -94,7 +99,7 @@ test("the transparent gradient keeps more than 8-bit precision (no banding)", as
 test("Apple's decoder (QuickTime, Premiere) reads the alpha channel", async ({ page }, info) => {
   test.skip(process.platform !== "darwin", "needs macOS AVFoundation");
   await setSlider(page, "Duration", 4);
-  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: "25" }).click();
+  await setFps(page, 25);
   const { path } = await renderAndDownload(page, info.outputDir);
   const r = appleDecode(path, info.outputDir, 50, 1500, 700, 1080)!; // t = 2 s, gradient fully in
   expect(r.error).toBeNull();
@@ -102,4 +107,32 @@ test("Apple's decoder (QuickTime, Premiere) reads the alpha channel", async ({ p
   // the gradient fades from transparent at the top to partly opaque at the bottom
   expect(r.column![0]).toBe(0);
   expect(r.column!.some((a) => a > 0 && a < 255)).toBe(true);
+});
+
+test("settings are split into tabs, Text first", async ({ page }) => {
+  await expect(page.getByRole("tab", { name: "Text" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Line 1", { exact: true })).toBeVisible();
+  await expect(page.locator('[id="slider-X"]')).toHaveCount(0);
+  await openTab(page, "Layout");
+  await expect(page.locator('[id="slider-X"]')).toBeVisible();
+  await expect(page.getByLabel("Line 1", { exact: true })).toHaveCount(0);
+});
+
+test("a palette sets both colours at once and they stay editable", async ({ page }) => {
+  await openTab(page, "Style");
+  const palettes = page.getByRole("group", { name: "Palettes" });
+  await expect(palettes.getByRole("button", { name: "UNNES", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await palettes.getByRole("button", { name: "News Red" }).click();
+  await expect(page.getByLabel("Accent", { exact: true })).toHaveValue("#d7262e");
+  await expect(page.getByLabel("Background", { exact: true })).toHaveValue("#111827");
+  await expect(palettes.getByRole("button", { name: "News Red" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Accent", { exact: true }).fill("#123456");
+  await expect(palettes.locator('[aria-pressed="true"]')).toHaveCount(0);
+  // Default goes back to the template's own colours and is disabled while they are in use
+  const reset = page.getByRole("button", { name: "Default", exact: true });
+  await reset.click();
+  await expect(page.getByLabel("Accent", { exact: true })).toHaveValue("#f7ca17");
+  await expect(page.getByLabel("Background", { exact: true })).toHaveValue("#002c55");
+  await expect(reset).toBeDisabled();
+  await expect(palettes.getByRole("button")).toHaveCount(18);
 });

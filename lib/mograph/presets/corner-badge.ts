@@ -3,6 +3,7 @@ import { inOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
 import { SAFE_RIGHT, fitFactor, textWidth } from "./text";
+import { UNNES } from "../palettes";
 
 const EDGE = 4;
 const PAD = 18;
@@ -56,16 +57,15 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 export const cornerBadge: Preset = {
   id: "corner-badge",
   name: "Corner Badge",
-  description: "Compact top-corner badge with a label and one line, for live or channel tags.",
   fields: { label: "Label", lines: ["Text"] },
   defaults: {
     preset: "corner-badge",
-    label: "LIVE",
-    lines: ["UNNES TV"],
+    label: "LOREM",
+    lines: ["Lorem Ipsum"],
     duration: 6,
     fps: 50,
-    accent: "#EF4444",
-    background: "#111827",
+    accent: UNNES.gold,
+    background: UNNES.navy,
     font: "montserrat",
     scale: 1,
     x: 96,

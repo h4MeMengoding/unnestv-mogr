@@ -3,6 +3,7 @@ import { inOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
 import { SAFE_RIGHT, fitFactor, hexToRgb, textWidth } from "./text";
+import { UNNES } from "../palettes";
 
 const NAME = 64;
 const ROLE = 32;
@@ -58,20 +59,19 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 export const minimalLine: Preset = {
   id: "minimal-line",
   name: "Minimal Line",
-  description: "Clean name and role with a growing accent underline, no box.",
   fields: { label: "Role", lines: ["Name"] },
   defaults: {
     preset: "minimal-line",
-    label: "Content Creator",
-    lines: ["Danang Giri Sadewa"],
+    label: "Lorem Ipsum",
+    lines: ["Dolor Sit Amet"],
     duration: 6,
     fps: 50,
-    accent: "#FAB400",
-    background: "#000000",
+    accent: UNNES.gold,
+    background: UNNES.navy,
     font: "montserrat",
     scale: 1,
     x: 140,
-    y: 960,
+    y: 972,
   },
   draw,
   fit,

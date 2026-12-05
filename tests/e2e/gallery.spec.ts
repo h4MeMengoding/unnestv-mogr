@@ -1,11 +1,6 @@
-import Database from "better-sqlite3";
 import { expect, test, type Page } from "@playwright/test";
-import { E2E_DB } from "../../playwright.config";
 
-test.beforeEach(async ({ request }) => {
-  const { templates } = await (await request.get("/api/templates")).json();
-  for (const t of templates) await request.delete(`/api/templates/${t.id}`);
-});
+// Saved templates live in localStorage, and every test gets a fresh browser context, so each starts empty.
 
 const card = (page: Page, title: string) => page.locator("article").filter({ has: page.getByText(title, { exact: true }) });
 
@@ -20,7 +15,7 @@ async function saveAsNew(page: Page, design: string, label: string, name: string
 
 test("the gallery lists all built-in designs and opens one in the editor", async ({ page }) => {
   await page.goto("/");
-  for (const name of ["Caption Berita", "Name Tag", "Breaking Bar", "Minimal Line", "Pill Tag", "Location Tag", "Quote", "Corner Badge"])
+  for (const name of ["Name & Title", "Name, Title & Institution", "Caption Berita", "Breaking Bar", "Minimal Line", "Pill Tag", "Location Tag", "Quote", "Corner Badge", "Card Shimmer", "Split Reveal", "Live Badge", "News Ticker", "Stacked Bars", "Signature", "Brackets", "Typewriter", "Light Sweep", "Chevron", "Slide Stack", "Circle Badge", "Topic Progress", "Equalizer", "Headline Card", "Social Handle", "Event Tag", "Dot Line", "Ribbon", "Alert Flash", "Outline Trace"])
     await expect(card(page, name)).toBeVisible();
   await card(page, "Breaking Bar").getByRole("link", { name: "Use template" }).click();
   await expect(page).toHaveURL(/\/editor\?design=breaking-bar$/);
@@ -58,22 +53,51 @@ test("duplicate adds a copy and delete removes after confirm", async ({ page }) 
 test("empty state, and damaged rows are skipped with a notice", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("No saved templates yet")).toBeVisible();
-  const db = new Database(E2E_DB);
-  db.prepare("INSERT INTO templates (id, owner_id, name, params, created_at, updated_at) VALUES ('bad', NULL, 'bad', '{', 'x', 'x')").run();
-  db.close();
+  await page.evaluate(() =>
+    localStorage.setItem("utv-mograph:templates:v1", JSON.stringify({ version: 1, templates: [{ id: "bad", name: "bad", params: "{" }] })),
+  );
   await page.reload();
   await expect(page.getByText("Some saved templates are damaged and were skipped")).toBeVisible();
-  await (await page.request.delete("/api/templates/bad")).ok();
 });
 
-test("the API rejects invalid templates", async ({ request }) => {
-  expect((await request.post("/api/templates", { data: { name: "x", params: { fps: 24 } } })).status()).toBe(400);
-  expect((await request.post("/api/templates", { data: { name: " ", params: {} } })).status()).toBe(400);
-  expect((await request.get("/api/templates/nope")).status()).toBe(404);
+test("saved templates survive a new tab in the same browser", async ({ page, context }) => {
+  await saveAsNew(page, "caption-berita", "Label A", "News A");
+  const other = await context.newPage();
+  await other.goto("/");
+  await expect(card(other, "News A")).toBeVisible();
 });
 
 test("footer links to the source and ffmpeg.wasm", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Source code (GPL-3.0)" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Built with ffmpeg.wasm" })).toHaveAttribute("href", "https://github.com/ffmpegwasm/ffmpeg.wasm");
+});
+
+test("safe margins are on by default and show Premiere's default guides: action safe 10%, title safe 20%", async ({ page }) => {
+  await page.goto("/editor?design=lt-formal");
+  await expect(page.getByRole("button", { name: "Safe margins" })).toHaveAttribute("aria-pressed", "true");
+  const boxes = await page.evaluate(() => {
+    const c = document.querySelector("canvas")!.getBoundingClientRect();
+    const k = 1920 / c.width;
+    return [...document.querySelector('[data-testid="safe-margins"]')!.children].slice(0, 2).map((e) => {
+      const r = e.getBoundingClientRect();
+      return [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top].map((v) => Math.round(v * k));
+    });
+  });
+  expect(boxes).toEqual([
+    [96, 54, 1824, 1026],
+    [192, 108, 1728, 972],
+  ]);
+  await page.getByRole("button", { name: "Safe margins" }).click();
+  await expect(page.getByTestId("safe-margins")).toHaveCount(0);
+});
+
+test("the preview stays in view while the settings column scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/editor?design=lt-formal");
+  await page.mouse.move(1200, 600);
+  await page.mouse.wheel(0, 2000);
+  const box = await page.getByLabel("Preview, drag to move").boundingBox();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(900);
 });

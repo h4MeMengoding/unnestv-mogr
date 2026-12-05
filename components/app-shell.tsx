@@ -35,7 +35,7 @@ export function AppShell({
 }) {
   return (
     <div className="min-h-screen bg-white sm:bg-[#eef1f3] sm:p-4 lg:px-6 lg:py-5">
-      <div className="mx-auto min-h-screen max-w-[1360px] overflow-hidden bg-white sm:min-h-[calc(100vh-32px)] sm:rounded-[26px] sm:border sm:border-[#dfe4e7] sm:shadow-[0_18px_48px_rgba(20,34,45,0.07)]">
+      <div className="mx-auto min-h-screen max-w-[1360px] overflow-clip bg-white sm:min-h-[calc(100vh-32px)] sm:rounded-[26px] sm:border sm:border-[#dfe4e7] sm:shadow-[0_18px_48px_rgba(20,34,45,0.07)]">
         <header className="border-b border-[#e8ebed] bg-white px-5 py-4 sm:px-7 lg:py-4">
           <div className="flex min-w-0 items-center justify-between gap-3">
             <Link

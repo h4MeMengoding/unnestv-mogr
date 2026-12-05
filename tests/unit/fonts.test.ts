@@ -27,10 +27,10 @@ test("every font serves three same-origin weights under a private family name", 
   expect(Object.keys(FONTS)).toHaveLength(7);
 });
 
-test("loadFont adds 400/600/700 faces once loaded", async () => {
+test("loadFont adds 400/600/700/800 faces once loaded", async () => {
   const { set, added } = stubFontFace(async () => undefined);
   await loadFont(set, "montserrat");
-  expect(added.map((f) => f.weight)).toEqual(["400", "600", "700"]);
+  expect(added.map((f) => f.weight)).toEqual(["400", "600", "700", "800"]);
   expect(added[0].family).toBe("UTV Montserrat");
 });
 
@@ -38,4 +38,18 @@ test("loadFont rejects with the font label when a file fails to load", async () 
   const { set, added } = stubFontFace(() => Promise.reject(new Error("404")));
   await expect(loadFont(set, "fira-sans")).rejects.toThrow("Font Fira Sans failed to load");
   expect(added).toHaveLength(0);
+});
+
+test("loadFont loads a font into a set only once, and retries after a failure", async () => {
+  let calls = 0;
+  let fail = true;
+  const { set, added } = stubFontFace(async () => {
+    calls++;
+    if (fail) throw new Error("offline");
+  });
+  await expect(loadFont(set, "poppins")).rejects.toThrow();
+  fail = false;
+  await Promise.all([loadFont(set, "poppins"), loadFont(set, "poppins"), loadFont(set, "poppins")]);
+  expect(calls).toBe(8); // 4 weights failed once, then 4 weights loaded once for all three calls
+  expect(added).toHaveLength(4);
 });

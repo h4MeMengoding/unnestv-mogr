@@ -3,6 +3,7 @@ import { clamp01, easeInOutCubic, smoothOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
 import { SAFE_RIGHT, ascent, fitFactor, fontString } from "./text";
+import { UNNES } from "../palettes";
 
 const W = 1920;
 const H = 1080;
@@ -94,21 +95,21 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 export const captionBerita: Preset = {
   id: "caption-berita",
   name: "Caption Berita",
-  description: "News caption: accent bar, label and two lines over a soft bottom gradient.",
   fields: { label: "Label", lines: ["Line 1", "Line 2"] },
   defaults: {
     preset: "caption-berita",
-    label: "NEWS UPDATE",
-    lines: ["Caption headline, line one", "and line two"],
+    label: "LOREM IPSUM",
+    lines: ["Lorem ipsum dolor sit amet", "consectetur adipiscing"],
     duration: 8,
     fps: 50,
-    accent: "#FAB400",
-    background: "#000A1E",
+    accent: UNNES.gold,
+    background: UNNES.navy,
     font: "montserrat",
     scale: 1,
     x: 110,
-    y: 998,
+    y: 972,
   },
   draw,
   fit,
+  pinned: true,
 };

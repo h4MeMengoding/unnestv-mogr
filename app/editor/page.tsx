@@ -12,7 +12,7 @@ import { nav } from "../../components/mograph/nav";
 import { PreviewCanvas } from "../../components/mograph/preview-canvas";
 import { RenderPanel } from "../../components/mograph/render-panel";
 import { SettingsForm } from "../../components/mograph/settings-form";
-import { api } from "../../lib/mograph/api";
+import { templateStore } from "../../lib/mograph/templates";
 import { detectCapabilities, isChromium } from "../../lib/mograph/capability";
 import { PRESETS } from "../../lib/mograph/presets";
 import type { CaptionParams, PresetId } from "../../lib/mograph/types";
@@ -41,7 +41,7 @@ export default function Editor() {
       setSavedJson(JSON.stringify(p));
     };
     if (id) {
-      api
+      templateStore
         .get(id)
         .then((t) => {
           setTemplate({ id: t.id, name: t.name });
@@ -75,7 +75,7 @@ export default function Editor() {
     if (!template) return setNaming(true);
     setBusy(true);
     try {
-      await api.update(template.id, { params });
+      await templateStore.update(template.id, { params });
       setSavedJson(JSON.stringify(params));
       push("success", `Saved "${template.name}"`);
     } catch (e) {
@@ -89,7 +89,7 @@ export default function Editor() {
     if (!params) return;
     setBusy(true);
     try {
-      const t = await api.create(name, params);
+      const t = await templateStore.create(name, params);
       setTemplate({ id: t.id, name: t.name });
       setSavedJson(JSON.stringify(params));
       router.replace(`/editor?template=${t.id}`);
@@ -119,7 +119,8 @@ export default function Editor() {
       )}
       {params && (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(340px,0.8fr)]">
-          <div className="min-w-0 space-y-5">
+          {/* preview stays in view while the settings column scrolls */}
+          <div className="min-w-0 space-y-5 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:self-start xl:overflow-y-auto">
             <Panel title="Preview" meta={`${params.duration} s`}>
               <div className="p-4 sm:p-5">
                 <PreviewCanvas params={params} onFit={onFit} onMove={onMove} />

@@ -1,6 +1,6 @@
 import type { FontId, Weight } from "./types";
 
-const WEIGHTS: Weight[] = [400, 600, 700];
+const WEIGHTS: Weight[] = [400, 600, 700, 800];
 
 const font = (pkg: string, label: string) => ({
   label,
@@ -19,8 +19,26 @@ export const FONTS: Record<FontId, { label: string; family: string; url(w: Weigh
   "plus-jakarta-sans": font("plus-jakarta-sans", "Plus Jakarta Sans"),
 };
 
-/** Load all weights of a caption font into a document or worker FontFaceSet. */
-export async function loadFont(set: FontFaceSet, id: FontId): Promise<void> {
+const loading = new WeakMap<FontFaceSet, Map<FontId, Promise<void>>>();
+
+/**
+ * Load all weights of a caption font into a document or worker FontFaceSet.
+ * Each font is added to a set once; later calls (every gallery thumbnail, the preview) share that load.
+ */
+export function loadFont(set: FontFaceSet, id: FontId): Promise<void> {
+  let bySet = loading.get(set);
+  if (!bySet) loading.set(set, (bySet = new Map()));
+  let job = bySet.get(id);
+  if (!job) {
+    job = addFont(set, id);
+    // a failed load is not cached, so the next call tries again
+    job.catch(() => bySet.delete(id));
+    bySet.set(id, job);
+  }
+  return job;
+}
+
+async function addFont(set: FontFaceSet, id: FontId): Promise<void> {
   const f = FONTS[id];
   const faces = WEIGHTS.map((w) => new FontFace(f.family, `url(${f.url(w)})`, { weight: String(w) }));
   try {

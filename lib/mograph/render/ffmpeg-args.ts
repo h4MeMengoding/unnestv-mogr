@@ -23,12 +23,17 @@ function slug(s: string) {
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
+    .replace(/^-+|-+$/g, "");
 }
 
+/** Up to `max` chars, cut at a word boundary when one is in reach. */
+function shorten(s: string, max = 40) {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max + 1).lastIndexOf("-");
+  return (cut > 0 ? s.slice(0, cut) : s.slice(0, max)).replace(/-+$/, "");
+}
+
+/** Named after the main text (the name / headline, `lines[0]`); the label is the fallback. */
 export function clipFileName(p: CaptionParams) {
-  const name = slug(p.label) || slug(p.lines[0] ?? "") || "clip";
-  return `${p.preset}-${name}-${p.fps}fps.mov`;
+  return `${shorten(slug(p.lines[0] ?? "") || slug(p.label)) || "clip"}.mov`;
 }

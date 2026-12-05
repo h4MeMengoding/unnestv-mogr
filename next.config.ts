@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
           { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
         ],
       },
+      // ffmpeg core (31 MB) and caption fonts: reuse from cache for 30 days without asking the server again.
+      // Their file names carry no version, so after upgrading @ffmpeg/core a returning browser can keep the old copy that long.
+      ...["/ffmpeg/:path*", "/fonts/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
+      })),
     ];
   },
 };

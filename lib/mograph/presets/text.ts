@@ -43,3 +43,14 @@ export function pillPath(ctx: Ctx2D, x: number, y: number, w: number, h: number)
   ctx.arc(x + r, y + r, r, Math.PI / 2, (3 * Math.PI) / 2);
   ctx.closePath();
 }
+
+/** Dark or white text, whichever reads better on `hex` (WCAG relative luminance). */
+export function inkOn(hex: string) {
+  const [r, g, b] = hexToRgb(hex).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // contrast vs white (1.05 / (l + 0.05)) beats contrast vs #111111 above this luminance split
+  return l > 0.179 ? "#111111" : "#ffffff";
+}

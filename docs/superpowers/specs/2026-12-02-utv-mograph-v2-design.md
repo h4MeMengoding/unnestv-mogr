@@ -145,8 +145,12 @@ The COOP/COEP headers stay.
 - **Text width limit.** Text may run up to a title-safe right edge at x = 1824 (1920 − 96) before it shrinks. This replaces v1's symmetric margin.
 - **Right and center positions are removed.** X/Y replace them. A right-aligned layout now means dragging the graphic. Mirrored variants could come back later as designs of their own.
 - **Name dialog.** "Save as new" uses its own small name dialog (`NameDialog`), because the kit's `ConfirmDialog` has no input.
-- **Damaged rows.** SQLite rows with invalid params are skipped, never thrown. The gallery shows the skipped count. They stay in the database until someone deletes them through the API.
-- **E2E database.** E2E runs use `data/e2e.db`, set by `DATABASE_PATH` in `playwright.config.ts`. A server you start by hand for the tests must use the same path.
+- **Storage moved to the browser (replaces the SQLite storage above).** Saved templates live in localStorage (`lib/mograph/templates.ts`), so the app needs no login and no server storage, and the templates API and `better-sqlite3` are gone.
+  - Templates are per browser: another browser or a cleared site data starts empty.
+  - The key is versioned (`utv-mograph:templates:v1`). A later format reads and migrates the old key instead of misreading it.
+  - The UI talks only to the `TemplateStore` interface. Login with a database adds a remote store with the same five methods. On first sign-in, the app copies the local templates into the account, then clears them locally.
+  - Each entry has `ownerId: null`, reserved for accounts.
+- **Damaged entries.** Entries with invalid params are skipped, never thrown, and the gallery shows the skipped count. Writes keep them, so nothing is lost silently. If the whole stored value cannot be parsed, it is copied to a `…:corrupt:<time>` key before the next write replaces it.
 - **Render precision (fix for gradient banding in QuickTime).**
   - Workers draw on a `float16` canvas and send 16-bit PNGs (`lib/mograph/render/png16.ts`). An 8-bit canvas gives only 221 alpha steps on the caption gradient; this pipeline gives 380, one per row.
   - Partial transparency is drawn with `globalAlpha`, because alpha inside `rgba()` strings is rounded to 8 bits.

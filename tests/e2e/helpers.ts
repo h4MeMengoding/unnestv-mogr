@@ -6,8 +6,21 @@ export function probe(file: string) {
   return JSON.parse(out.toString()).streams[0];
 }
 
-export async function setSlider(page: Page, label: string, value: number) {
+/** Settings are split into tabs; open the one that holds a control before using it. */
+export async function openTab(page: Page, name: "Text" | "Style" | "Layout" | "Timing") {
+  await page.getByRole("tab", { name, exact: true }).click();
+}
+
+const SLIDER_TAB = { Duration: "Timing", X: "Layout", Y: "Layout", Size: "Layout" } as const;
+
+export async function setSlider(page: Page, label: keyof typeof SLIDER_TAB, value: number) {
+  await openTab(page, SLIDER_TAB[label]);
   await page.locator(`[id="slider-${label}"]`).fill(String(value));
+}
+
+export async function setFps(page: Page, fps: 25 | 30 | 50 | 60) {
+  await openTab(page, "Timing");
+  await page.getByRole("group", { name: "FPS" }).getByRole("button", { name: String(fps) }).click();
 }
 
 export async function renderAndDownload(page: Page, dir: string): Promise<{ path: string; download: Download }> {

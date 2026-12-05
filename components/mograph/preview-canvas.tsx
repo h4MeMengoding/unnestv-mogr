@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Grid2x2, Moon, Pause, Play } from "lucide-react";
+import { Pause, Play, SquareSquare } from "lucide-react";
 import { loadFont } from "../../lib/mograph/fonts";
 import { PRESETS } from "../../lib/mograph/presets";
 import { LIMITS, type CaptionParams } from "../../lib/mograph/types";
@@ -14,6 +14,26 @@ const fmt = (t: number) => {
 
 export const checker =
   "bg-[#2a2f33] bg-[conic-gradient(#3a4045_25%,#2a2f33_0_50%,#3a4045_0_75%,#2a2f33_0)] bg-[length:24px_24px]";
+
+/** Premiere Pro's default safe margins: action safe 10%, title safe 20% of the frame (half on each side). */
+export const SAFE_MARGINS = { action: 0.1, title: 0.2 };
+
+/** Premiere-style guides: two 1 px white boxes, and a short tick across each title-safe edge at its middle. */
+function SafeMargins() {
+  const box = (m: number) => ({ inset: `${(m / 2) * 100}%` });
+  const t = (SAFE_MARGINS.title / 2) * 100;
+  const tick = "absolute bg-white -translate-x-1/2 -translate-y-1/2";
+  return (
+    <div data-testid="safe-margins" aria-hidden className="pointer-events-none absolute inset-0">
+      <div className="absolute outline outline-1 -outline-offset-1 outline-white" style={box(SAFE_MARGINS.action)} />
+      <div className="absolute outline outline-1 -outline-offset-1 outline-white" style={box(SAFE_MARGINS.title)} />
+      <div className={`${tick} h-3 w-px`} style={{ left: "50%", top: `${t}%` }} />
+      <div className={`${tick} h-3 w-px`} style={{ left: "50%", top: `${100 - t}%` }} />
+      <div className={`${tick} h-px w-3`} style={{ left: `${t}%`, top: "50%" }} />
+      <div className={`${tick} h-px w-3`} style={{ left: `${100 - t}%`, top: "50%" }} />
+    </div>
+  );
+}
 
 const clampTo = (v: number, r: { min: number; max: number }) => Math.round(Math.min(r.max, Math.max(r.min, v)));
 
@@ -38,6 +58,7 @@ export function PreviewCanvas({
   const clockRef = useRef<HTMLSpanElement>(null);
   const [playing, setPlaying] = useState(true);
   const [dark, setDark] = useState(false);
+  const [safe, setSafe] = useState(true);
   const [loadedFont, setLoadedFont] = useState<string | null>(null);
   paramsRef.current = params;
 
@@ -81,7 +102,7 @@ export function PreviewCanvas({
 
   return (
     <div>
-      <div className={`overflow-hidden rounded-xl border border-[#e1e5e8] ${dark ? "bg-[#101417]" : checker}`}>
+      <div className={`relative overflow-hidden rounded-xl border border-[#e1e5e8] ${dark ? "bg-[#101417]" : checker}`}>
         <canvas
           ref={canvasRef}
           width={1920}
@@ -105,6 +126,7 @@ export function PreviewCanvas({
           onPointerUp={() => (dragRef.current = null)}
           onPointerCancel={() => (dragRef.current = null)}
         />
+        {safe && <SafeMargins />}
       </div>
       <div className="mt-3 flex items-center gap-3">
         <button
@@ -135,13 +157,32 @@ export function PreviewCanvas({
         </span>
         <button
           type="button"
-          aria-label={dark ? "Checkerboard background" : "Dark background"}
-          title={dark ? "Checkerboard background" : "Dark background"}
-          onClick={() => setDark(!dark)}
-          className={button.secondary}
+          aria-label="Safe margins"
+          aria-pressed={safe}
+          title="Safe margins"
+          onClick={() => setSafe(!safe)}
+          className={`${button.secondary} ${safe ? "!bg-[#e6efed] !border-[#003c33]" : ""}`}
         >
-          {dark ? <Grid2x2 size={15} /> : <Moon size={15} />}
+          <SquareSquare size={15} />
         </button>
+        <div role="group" aria-label="Preview background" className="flex shrink-0 rounded-lg border border-[#e1e5e8] p-0.5">
+          {[
+            { on: false, label: "Transparent background", swatch: "bg-[#2a2f33] bg-[conic-gradient(#5a6268_25%,#2a2f33_0_50%,#5a6268_0_75%,#2a2f33_0)] bg-[length:8px_8px]" },
+            { on: true, label: "Dark background", swatch: "bg-[#101417]" },
+          ].map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              aria-label={o.label}
+              aria-pressed={dark === o.on}
+              title={o.label}
+              onClick={() => setDark(o.on)}
+              className={`grid h-8 w-8 place-items-center rounded-md ${dark === o.on ? "bg-[#e6efed]" : "hover:bg-[#f4f6f7]"}`}
+            >
+              <span className={`block h-4 w-4 rounded-[3px] ring-1 ring-[#c9d0d5] ${o.swatch}`} />
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { inOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
 import { SAFE_RIGHT, fitFactor, pillPath, textWidth } from "./text";
+import { UNNES } from "../palettes";
 
 const PILL_H = 72;
 const TEXT = 36;
@@ -56,20 +57,19 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 export const pillTag: Preset = {
   id: "pill-tag",
   name: "Pill Tag",
-  description: "Rounded pill with a status dot and one short line.",
   fields: { lines: ["Text"] },
   defaults: {
     preset: "pill-tag",
     label: "",
-    lines: ["Live from Semarang"],
+    lines: ["Lorem ipsum dolor"],
     duration: 6,
     fps: 50,
-    accent: "#EF4444",
-    background: "#111827",
+    accent: UNNES.gold,
+    background: UNNES.navy,
     font: "montserrat",
     scale: 1,
     x: 96,
-    y: 984,
+    y: 972,
   },
   draw,
   fit,

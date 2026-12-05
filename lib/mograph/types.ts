@@ -1,12 +1,34 @@
 export type PresetId =
   | "caption-berita"
-  | "name-tag"
   | "breaking-bar"
   | "minimal-line"
   | "pill-tag"
   | "location-tag"
   | "quote"
-  | "corner-badge";
+  | "corner-badge"
+  | "lt-formal"
+  | "lt-formal-3"
+  | "card-shimmer"
+  | "split-reveal"
+  | "live-badge"
+  | "news-ticker"
+  | "stacked-bars"
+  | "signature"
+  | "brackets"
+  | "typewriter"
+  | "light-sweep"
+  | "chevron"
+  | "slide-stack"
+  | "circle-badge"
+  | "topic-progress"
+  | "equalizer"
+  | "headline-card"
+  | "social-handle"
+  | "event-tag"
+  | "dot-line"
+  | "ribbon"
+  | "alert-flash"
+  | "outline-trace";
 
 export type FontId =
   | "montserrat"
@@ -17,7 +39,7 @@ export type FontId =
   | "open-sans"
   | "plus-jakarta-sans";
 
-export type Weight = 400 | 600 | 700;
+export type Weight = 400 | 600 | 700 | 800;
 
 export type Fps = 25 | 30 | 50 | 60;
 

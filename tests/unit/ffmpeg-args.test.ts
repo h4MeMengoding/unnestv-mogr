@@ -19,10 +19,16 @@ test("frameCount rounds duration × fps", () => {
   expect(frameCount(7.99, 60)).toBe(479);
 });
 
-test("clipFileName slugs the label to safe ASCII", () => {
+test("clipFileName names the file after the main text, cut short at a word boundary", () => {
   const base = PRESETS["caption-berita"].defaults;
-  expect(clipFileName({ ...base, label: "Waktu & Tempat / 2026", fps: 30 })).toBe("caption-berita-waktu-tempat-2026-30fps.mov");
-  expect(clipFileName({ ...base, label: "🎉🎉", lines: ["✨"], fps: 30 })).toBe("caption-berita-clip-30fps.mov");
-  expect(clipFileName({ ...base, label: "", lines: ["Danang Giri Sadewa"], fps: 25 })).toBe("caption-berita-danang-giri-sadewa-25fps.mov");
-  expect(clipFileName({ ...base, label: "x".repeat(80), fps: 50 })).toBe(`caption-berita-${"x".repeat(40)}-50fps.mov`);
+  expect(clipFileName({ ...PRESETS["lt-formal-3"].defaults, lines: ["Sandy Arief, PhD, CPA (Aust.)", "Universitas Negeri Semarang"] })).toBe(
+    "sandy-arief-phd-cpa-aust.mov",
+  );
+  expect(clipFileName({ ...base, lines: ["Waktu & Tempat / 2026"] })).toBe("waktu-tempat-2026.mov");
+  expect(clipFileName({ ...base, label: "🎉🎉", lines: ["✨"] })).toBe("clip.mov");
+  expect(clipFileName({ ...base, label: "Rektor UNNES", lines: ["", "x"] })).toBe("rektor-unnes.mov");
+  expect(clipFileName({ ...base, lines: ["Prof. Dr. Ir. Bambang Sutrisno Wicaksono, M.Sc., Ph.D."] })).toBe(
+    "prof-dr-ir-bambang-sutrisno-wicaksono-m.mov",
+  );
+  expect(clipFileName({ ...base, lines: ["x".repeat(80)] })).toBe(`${"x".repeat(40)}.mov`);
 });

@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Copy, FolderOpen, LayoutGrid, Trash2 } from "lucide-react";
+import { Copy, FolderOpen, LayoutGrid, Pin, Trash2 } from "lucide-react";
 import { AppShell, EmptyState, PageHeader } from "../components/app-shell";
 import { Badge, ConfirmDialog, Notice, Toasts, useToasts } from "../components/feedback";
 import { DesignThumb } from "../components/mograph/design-thumb";
 import { nav } from "../components/mograph/nav";
-import { api } from "../lib/mograph/api";
+import { templateStore } from "../lib/mograph/templates";
 import { PRESETS } from "../lib/mograph/presets";
 import type { SavedTemplate } from "../lib/mograph/types";
 import { button, headingFont } from "../lib/ui";
@@ -25,7 +25,7 @@ export default function Gallery() {
   const { toasts, push, dismiss } = useToasts();
 
   const refresh = () =>
-    api
+    templateStore
       .list()
       .then(({ templates, skipped }) => {
         setSaved(templates);
@@ -43,7 +43,7 @@ export default function Gallery() {
 
   async function duplicate(t: SavedTemplate) {
     try {
-      await api.create(`${t.name} (copy)`.slice(0, 60), t.params);
+      await templateStore.create(`${t.name} (copy)`.slice(0, 60), t.params);
       await refresh();
     } catch (e) {
       push("error", `Duplicate failed: ${(e as Error).message}`);
@@ -52,7 +52,7 @@ export default function Gallery() {
 
   async function remove(t: SavedTemplate) {
     try {
-      await api.remove(t.id);
+      await templateStore.remove(t.id);
       await refresh();
     } catch (e) {
       push("error", `Delete failed: ${(e as Error).message}`);
@@ -66,12 +66,21 @@ export default function Gallery() {
       <section className="space-y-3">
         <SectionTitle>Built-in</SectionTitle>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {Object.values(PRESETS).map((d) => (
+          {Object.values(PRESETS)
+            .toSorted((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+            .map((d) => (
             <article key={d.id} className={cardClass}>
               <DesignThumb params={d.defaults} />
               <div className="px-1">
-                <p className="text-[15px] font-semibold tracking-[-0.02em]">{d.name}</p>
-                <p className="mt-1 text-[13px] leading-5 text-[#69737c]">{d.description}</p>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <p className="text-[15px] font-semibold tracking-[-0.02em]">{d.name}</p>
+                  {d.pinned && (
+                    <Badge>
+                      <Pin size={11} aria-hidden className="mr-1 inline align-[-1px]" />
+                      Pinned
+                    </Badge>
+                  )}
+                </div>
               </div>
               <Link href={`/editor?design=${d.id}`} className={`${button.primary} w-full`}>
                 Use template
@@ -124,7 +133,7 @@ export default function Gallery() {
       {deleting && (
         <ConfirmDialog
           title={`Delete "${deleting.name}"?`}
-          body="This removes the template for everyone using this site."
+          body="This removes the template from this browser."
           confirmLabel="Delete"
           icon={<Trash2 size={16} />}
           close={(ok) => {

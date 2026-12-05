@@ -2,7 +2,8 @@
 import { inOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
-import { fitFactor, textWidth } from "./text";
+import { fitFactor, inkOn, textWidth } from "./text";
+import { UNNES } from "../palettes";
 
 const W = 1920;
 const BAR_H = 84;
@@ -53,7 +54,7 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
     ctx.rect(p.x, top, tagVis, h);
     ctx.clip();
     ctx.globalAlpha = inOut(t, d, 0.3);
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = inkOn(p.accent);
     textWidth(ctx, p.font, 700, TAG * k, label);
     ctx.fillText(label, p.x + PAD * s, mid);
     ctx.restore();
@@ -71,20 +72,19 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 export const breakingBar: Preset = {
   id: "breaking-bar",
   name: "Breaking Bar",
-  description: "Full-width strip with a bold tag block and one headline line.",
   fields: { label: "Tag", lines: ["Headline"] },
   defaults: {
     preset: "breaking-bar",
-    label: "BREAKING",
-    lines: ["Headline text for the breaking news bar"],
+    label: "LOREM",
+    lines: ["Lorem ipsum dolor sit amet consectetur elit"],
     duration: 8,
     fps: 50,
-    accent: "#D7262E",
-    background: "#111827",
+    accent: UNNES.gold,
+    background: UNNES.navy,
     font: "montserrat",
     scale: 1,
     x: 96,
-    y: 1000,
+    y: 972,
   },
   draw,
   fit,

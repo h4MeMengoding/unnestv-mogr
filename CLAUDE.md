@@ -10,12 +10,12 @@ Design docs:
 
 - `npm run dev`: dev server, uses webpack (`--webpack` is required). `.claude/launch.json` runs it on port 3001. Another session may already be running `next dev` on port 3000. Do not kill it.
 - `npm test`: unit tests (vitest).
-- `npm run e2e`: Playwright. It runs against `next start -p 3200` with `DATABASE_PATH=data/e2e.db`. `reuseExistingServer` is on, so rebuild (`npm run build`) and restart that server after code changes, or the tests hit stale code.
+- `npm run e2e`: Playwright. It runs against `next start -p 3200`. `reuseExistingServer` is on, so rebuild (`npm run build`) and restart that server after code changes, or the tests hit stale code.
 - `npx tsc --noEmit`: type check. There is no `lint` script.
 
 ## Layout
 
-- `lib/mograph/presets/`: 8 designs. Each has `draw(ctx, t, params)` and `fit`. The code says "preset"; the UI says "template".
+- `lib/mograph/presets/`: 30 designs. Each has `draw(ctx, t, params)` and `fit`. The code says "preset"; the UI says "template". `kit.ts` holds the helpers the newer designs share (text rows, shapes, loop timing via `cycle`/`loopEnv`, default params via `base`).
 - `lib/mograph/render/`:
   - `frames.worker.ts`: draws frames in up to 4 workers.
   - `png16.ts`: 16-bit PNG encoder.
@@ -23,8 +23,8 @@ Design docs:
   - `ffmpeg-args.ts`: the ffmpeg command line.
   - `prores-fix.ts`: Apple alpha workaround.
   - `render-clip.ts`: orchestrates the render.
-- `lib/server/db.ts`: SQLite through `better-sqlite3`. `DATABASE_PATH` defaults to `data/utv-mograph.db`. `owner_id` is nullable and reserved for a later login.
-- `app/api/templates/`: CRUD routes. Every body is validated with `isCaptionParams`.
+- `lib/mograph/palettes.ts`: ready-made accent + background pairs for the editor. UNNES colours come from unnes.ac.id's CSS: navy `#002C55`, gold `#F7CA17`, blue `#005CB1`. Design defaults use them, except Name & Title (`lt-formal*`), which keeps the UNNES TV colours it was matched to.
+- `lib/mograph/templates.ts`: saved templates, kept in the browser's localStorage under the key `utv-mograph:templates:v1`. There is no login and no server storage. The UI only uses the `TemplateStore` interface. A later database with login adds a remote store and swaps it in, with no UI change. Every entry is checked with `isCaptionParams` when read and written. `ownerId` is null and reserved for accounts.
 - `components/`: kit components copied from UI-ref (AppShell, Panel, Slider…). `components/mograph/`: app components.
 
 ## Render pipeline: don't break these

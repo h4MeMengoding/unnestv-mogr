@@ -1,4 +1,4 @@
-// Shared by the browser and the API routes: everything read from the database or a request goes through here.
+// Shared checks: every saved template is validated here when it is read or written.
 import { FONTS } from "./fonts";
 import { PRESETS } from "./presets";
 import { LIMITS, type CaptionParams } from "./types";

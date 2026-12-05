@@ -19,7 +19,7 @@ for (const [src, dst, files] of ffmpeg) {
 const fonts = ["montserrat", "fira-sans", "inter", "poppins", "roboto", "open-sans", "plus-jakarta-sans"];
 mkdirSync(join(pub, "fonts"), { recursive: true });
 for (const pkg of fonts) {
-  for (const w of [400, 600, 700]) {
+  for (const w of [400, 600, 700, 800]) {
     const f = `${pkg}-latin-${w}-normal.woff2`;
     const src = join(nm, "@fontsource", pkg, "files", f);
     if (!existsSync(src)) throw new Error(`font tidak ada: ${src}`);

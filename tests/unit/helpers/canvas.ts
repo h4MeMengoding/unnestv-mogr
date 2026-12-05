@@ -7,7 +7,7 @@ export const W = 1920;
 export const H = 1080;
 
 export function registerFont(id: FontId) {
-  for (const w of [400, 600, 700] as const) {
+  for (const w of [400, 600, 700, 800] as const) {
     GlobalFonts.registerFromPath(`public${FONTS[id].url(w)}`, FONTS[id].family);
   }
 }

@@ -35,7 +35,7 @@ scope.onmessage = async ({ data }: MessageEvent<WorkerIn>) => {
     await loadFont(scope.fonts, params.font);
     const out = makeCanvas();
     const scratch = makeCanvas();
-    const draw = PRESETS[params.preset].draw;
+    const { draw, motionBlur = true } = PRESETS[params.preset];
     const paint = (ctx: Ctx2D, t: number) => {
       ctx.save();
       draw(ctx, t, params);
@@ -43,7 +43,7 @@ scope.onmessage = async ({ data }: MessageEvent<WorkerIn>) => {
     };
 
     for (let n = start; n < total; n += step) {
-      const times = sampleTimes(n, params.fps, params.duration);
+      const times = motionBlur ? sampleTimes(n, params.fps, params.duration) : [n / params.fps];
       const ctx = out.ctx;
       ctx.clearRect(0, 0, W, H);
       if (times.length === 1) paint(ctx, times[0]);

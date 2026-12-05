@@ -3,6 +3,7 @@ import { inOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
 import { SAFE_RIGHT, fitFactor, textWidth } from "./text";
+import { UNNES } from "../palettes";
 
 const LINE = { size: 46, step: 60 };
 const SPEAKER = 30;
@@ -61,20 +62,19 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 export const quote: Preset = {
   id: "quote",
   name: "Quote",
-  description: "Large quote mark, up to two quote lines and the speaker on a soft panel.",
   fields: { label: "Speaker", lines: ["Quote line 1", "Quote line 2"] },
   defaults: {
     preset: "quote",
-    label: "Prof. Dr. S Martono, M.Si.",
-    lines: ["Education must prepare students", "for a changing world."],
+    label: "Lorem Ipsum Dolor",
+    lines: ["Lorem ipsum dolor sit amet elit", "sed do eiusmod tempor."],
     duration: 8,
     fps: 50,
-    accent: "#FAB400",
-    background: "#000A1E",
+    accent: UNNES.gold,
+    background: UNNES.navy,
     font: "montserrat",
     scale: 1,
     x: 140,
-    y: 940,
+    y: 942,
   },
   draw,
   fit,

@@ -2,7 +2,8 @@
 import { inOut } from "../easing";
 import type { CaptionParams } from "../types";
 import type { Ctx2D, Preset } from ".";
-import { SAFE_RIGHT, fitFactor, textWidth } from "./text";
+import { SAFE_RIGHT, fitFactor, inkOn, textWidth } from "./text";
+import { UNNES } from "../palettes";
 
 const BOX_H = 60;
 const TAG = { size: 28, pad: 20 };
@@ -25,7 +26,7 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
   const top = p.y - h;
   const mid = p.y - h / 2;
   const boxes = [
-    { text: label, weight: 700 as const, spec: TAG, fill: p.accent, ink: "#111111", x: p.x, box: 0, txt: 0.25 },
+    { text: label, weight: 700 as const, spec: TAG, fill: p.accent, ink: inkOn(p.accent), x: p.x, box: 0, txt: 0.25 },
     { text: place, weight: 600 as const, spec: PLACE, fill: p.background, ink: "#ffffff", x: 0, box: 0.12, txt: 0.35 },
   ];
   boxes[1].x = p.x + (label ? textWidth(ctx, p.font, 700, TAG.size * k, label) + 2 * TAG.pad * s : 0);
@@ -55,20 +56,19 @@ function draw(ctx: Ctx2D, t: number, p: CaptionParams) {
 export const locationTag: Preset = {
   id: "location-tag",
   name: "Location Tag",
-  description: "Accent tag box and a place box that slide in one after the other.",
   fields: { label: "Tag", lines: ["Place"] },
   defaults: {
     preset: "location-tag",
-    label: "LOCATION",
-    lines: ["Semarang, Central Java"],
+    label: "LOREM",
+    lines: ["Ipsum, Dolor Sit"],
     duration: 6,
     fps: 50,
-    accent: "#FAB400",
-    background: "#0A3472",
+    accent: UNNES.gold,
+    background: UNNES.navy,
     font: "montserrat",
     scale: 1,
     x: 96,
-    y: 980,
+    y: 972,
   },
   draw,
   fit,
