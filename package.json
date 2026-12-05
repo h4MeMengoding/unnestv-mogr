@@ -5,6 +5,7 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "dev": "next dev --webpack",
+    "prebuild": "node scripts/copy-assets.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "test": "vitest run",
