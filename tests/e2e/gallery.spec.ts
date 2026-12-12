@@ -16,7 +16,7 @@ async function saveAsNew(page: Page, design: string, label: string, name: string
 test("the gallery lists all built-in designs and opens one in the editor", async ({ page }) => {
   await page.goto("/");
   const names = ["Name & Title", "Name, Title & Institution", "Caption Berita", "Breaking Bar", "Minimal Line", "Pill Tag", "Location Tag", "Quote", "Corner Badge", "Card Shimmer", "Split Reveal", "Live Badge", "News Ticker", "Stacked Bars", "Signature", "Brackets", "Typewriter", "Light Sweep", "Chevron", "Slide Stack", "Circle Badge", "Topic Progress", "Equalizer", "Headline Card", "Social Handle", "Event Tag", "Dot Line", "Ribbon", "Alert Flash", "Outline Trace"];
-  const pages = page.getByRole("navigation", { name: "Built-in pages" });
+  const pages = page.getByRole("navigation", { name: "Template pages" });
   // 3 columns × 3 rows
   for (let i = 0; i < names.length; i += 9) {
     await expect(pages.getByText(`Page ${i / 9 + 1} of 4`)).toBeVisible();
@@ -43,7 +43,7 @@ test("the gallery shows three rows at every width", async ({ page }) => {
 test("save as new, then open it from My templates", async ({ page }) => {
   await saveAsNew(page, "caption-berita", "Label A", "News A");
   await expect(page).toHaveURL(/\/editor\?template=/);
-  await page.goto("/");
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "My templates" }).click();
   await card(page, "News A").getByRole("link", { name: "Open" }).click();
   await expect(page.getByLabel("Label", { exact: true })).toHaveValue("Label A");
 });
@@ -59,7 +59,7 @@ test("Save updates the open template", async ({ page }) => {
 
 test("duplicate adds a copy and delete removes after confirm", async ({ page }) => {
   await saveAsNew(page, "caption-berita", "Label A", "News A");
-  await page.goto("/");
+  await page.goto("/my-templates");
   await card(page, "News A").getByRole("button", { name: "Duplicate" }).click();
   await expect(card(page, "News A (copy)")).toBeVisible();
   await card(page, "News A").getByRole("button", { name: "Delete" }).click();
@@ -69,7 +69,7 @@ test("duplicate adds a copy and delete removes after confirm", async ({ page }) 
 });
 
 test("empty state, and damaged rows are skipped with a notice", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/my-templates");
   await expect(page.getByText("No saved templates yet")).toBeVisible();
   await page.evaluate(() =>
     localStorage.setItem("utv-mograph:templates:v1", JSON.stringify({ version: 1, templates: [{ id: "bad", name: "bad", params: "{" }] })),
@@ -81,7 +81,7 @@ test("empty state, and damaged rows are skipped with a notice", async ({ page })
 test("saved templates survive a new tab in the same browser", async ({ page, context }) => {
   await saveAsNew(page, "caption-berita", "Label A", "News A");
   const other = await context.newPage();
-  await other.goto("/");
+  await other.goto("/my-templates");
   await expect(card(other, "News A")).toBeVisible();
 });
 
@@ -118,4 +118,28 @@ test("the preview stays in view while the settings column scrolls", async ({ pag
   const box = await page.getByLabel("Preview, drag to move").boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+});
+
+test("the editor's loading skeleton has the layout of the loaded page and hides its values", async ({ page, browser }) => {
+  const boxes = (p: typeof page) =>
+    p.evaluate(() =>
+      [...document.querySelectorAll("main :is(h1, h2, label, button, input, section, canvas)")].map((e) => {
+        const b = e.getBoundingClientRect();
+        return `${e.tagName} ${Math.round(b.x)},${Math.round(b.y)} h${Math.round(b.height)}`;
+      }),
+    );
+  // without JavaScript the page stays as it looks before the app starts
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const still = await context.newPage();
+  await still.goto(new URL("/editor?design=lt-formal", test.info().project.use.baseURL).href);
+  await expect(still.getByRole("status")).toHaveText("Loading template");
+  await expect(still.getByRole("button", { name: "Render .mov" })).toHaveCount(0);
+  await expect(still.locator("h1")).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await expect(still.locator("#settings-tab-Text")).not.toHaveCSS("color", "rgba(0, 0, 0, 0)"); // tabs never change
+
+  await page.goto("/editor?design=lt-formal");
+  await expect(page.getByRole("button", { name: "Render .mov" })).toBeVisible();
+  await expect(page.locator(".skeleton")).toHaveCount(0);
+  expect(await boxes(still)).toEqual(await boxes(page));
+  await context.close();
 });

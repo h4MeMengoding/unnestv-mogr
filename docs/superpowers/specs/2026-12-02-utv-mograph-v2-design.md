@@ -150,6 +150,13 @@ The COOP/COEP headers stay.
   - The key is versioned (`utv-mograph:templates:v1`). A later format reads and migrates the old key instead of misreading it.
   - The UI talks only to the `TemplateStore` interface. Login with a database adds a remote store with the same five methods. On first sign-in, the app copies the local templates into the account, then clears them locally.
   - Each entry has `ownerId: null`, reserved for accounts.
+- **My templates and History have their own pages (replaces the two-section gallery above).** `/` lists only the built-in designs, `/my-templates` the saved ones.
+  - `/history` keeps every finished render automatically, named after its main text. Cancelled and failed renders are not kept, and only the settings are stored, not the video.
+  - Opening a history entry starts a new, unsaved template, so the entry itself never changes.
+  - There is no limit on the number of entries. One entry is about half a kilobyte, and browsers allow about 5 MB.
+- **Bulk render.** The editor's Settings have a Bulk tab: a small table with one row of texts per clip, at most 100. Rows can be pasted from Excel or Google Sheets. All clips share the open template's style, layout and timing, and download as one `.zip`.
+  - The row being edited shows in the preview, and rows with text that does not fit are named.
+  - A clip that fails is left out and reported; the others are still delivered. Cancel stops everything and downloads nothing.
 - **Damaged entries.** Entries with invalid params are skipped, never thrown, and the gallery shows the skipped count. Writes keep them, so nothing is lost silently. If the whole stored value cannot be parsed, it is copied to a `…:corrupt:<time>` key before the next write replaces it.
 - **Render precision (fix for gradient banding in QuickTime).**
   - Workers draw on a `float16` canvas and send raw `yuva444p10le` (`lib/mograph/render/pixels.ts`). An 8-bit canvas gives only 221 alpha steps on the caption gradient; this pipeline gives 380, one per row.

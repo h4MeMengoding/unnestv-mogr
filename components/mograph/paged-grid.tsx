@@ -32,7 +32,10 @@ export function PagedGrid({ label, children }: { label: string; children: ReactN
 
   return (
     <div ref={ref} className="scroll-mt-14 space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{children.slice(page * size, (page + 1) * size)}</div>
+      {/* the server always sends nine cards: hide what will not fit in three rows until the real size is known */}
+      <div className="grid gap-3 max-sm:[&>*:nth-child(n+4)]:hidden sm:max-xl:[&>*:nth-child(n+7)]:hidden sm:grid-cols-2 xl:grid-cols-3">
+        {children.slice(page * size, (page + 1) * size)}
+      </div>
       {pages > 1 && (
         <nav aria-label={label} className="flex items-center justify-center gap-3">
           <button type="button" className={button.secondary} disabled={page === 0} onClick={() => go(page - 1)}>

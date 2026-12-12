@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { PRESETS } from "@/lib/mograph/presets";
-import { STORAGE_KEY, localStore } from "@/lib/mograph/templates";
+import { HISTORY_KEY, STORAGE_KEY, localStore, recordRender } from "@/lib/mograph/templates";
 
 const params = PRESETS["caption-berita"].defaults;
 
@@ -92,4 +92,21 @@ test("clear drops everything", async () => {
   await db.create("A", params);
   await db.clear();
   expect(await db.list()).toEqual({ templates: [], skipped: 0 });
+});
+
+test("a render is kept in the history under its main text, apart from the saved templates", async () => {
+  const history = localStore(() => mem, HISTORY_KEY);
+  await recordRender({ ...params, lines: ["  First  ", ""] }, history);
+  await recordRender({ ...params, lines: ["", ""], label: "Label" }, history);
+  await recordRender({ ...params, lines: ["x".repeat(80), ""] }, history);
+  await recordRender({ ...params, lines: ["", ""], label: " " }, history);
+  expect((await history.list()).templates.map((t) => t.name)).toEqual(["Untitled", "x".repeat(60), "Label", "First"]);
+  expect((await db.list()).templates).toEqual([]);
+});
+
+test("rendering the same clip again moves its entry to the top", async () => {
+  const history = localStore(() => mem, HISTORY_KEY);
+  const [a, b] = [{ ...params, lines: ["A", ""] }, { ...params, lines: ["B", ""] }];
+  for (const p of [a, b, a]) await recordRender(p, history);
+  expect((await history.list()).templates.map((t) => t.name)).toEqual(["A", "B"]);
 });

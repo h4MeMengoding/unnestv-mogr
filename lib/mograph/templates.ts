@@ -17,6 +17,8 @@ export interface TemplateStore {
 
 /** Versioned so a later format can migrate from it instead of misreading it. */
 export const STORAGE_KEY = "utv-mograph:templates:v1";
+/** Rendered clips, same format as the saved templates. */
+export const HISTORY_KEY = "utv-mograph:history:v1";
 
 /** What one entry looks like in storage. `ownerId` stays null until there are accounts. */
 interface Stored extends SavedTemplate {
@@ -49,9 +51,9 @@ function badParams(params: unknown): asserts params is CaptionParams {
 }
 
 /** `storage` is injectable for tests; the default is the browser's localStorage, read at call time (SSR has none). */
-export function localStore(storage: () => Storage = () => localStorage) {
+export function localStore(storage: () => Storage = () => localStorage, key = STORAGE_KEY) {
   function read(): Loaded {
-    const raw = storage().getItem(STORAGE_KEY);
+    const raw = storage().getItem(key);
     if (raw === null) return { entries: [], corrupt: false };
     try {
       const v: unknown = JSON.parse(raw);
@@ -65,12 +67,12 @@ export function localStore(storage: () => Storage = () => localStorage) {
   function write(blob: Loaded, entries: unknown[]) {
     const s = storage();
     // never overwrite data we could not read: keep a copy under a side key first
-    if (blob.corrupt) s.setItem(`${STORAGE_KEY}:corrupt:${Date.now()}`, s.getItem(STORAGE_KEY) ?? "");
+    if (blob.corrupt) s.setItem(`${key}:corrupt:${Date.now()}`, s.getItem(key) ?? "");
     try {
-      s.setItem(STORAGE_KEY, JSON.stringify({ version: 1, templates: entries }));
+      s.setItem(key, JSON.stringify({ version: 1, templates: entries }));
     } catch (e) {
       if (e instanceof DOMException && e.name === "QuotaExceededError")
-        throw new Error("Browser storage is full. Delete some templates and try again.");
+        throw new Error("Browser storage is full. Delete some templates or history and try again.");
       throw e;
     }
     // ask the browser not to evict this site's storage under disk pressure; it may say no, which is fine
@@ -121,10 +123,20 @@ export function localStore(storage: () => Storage = () => localStorage) {
     },
     /** Drops every saved template here, damaged ones included. For the hand-over to an account later. */
     async clear() {
-      storage().removeItem(STORAGE_KEY);
+      storage().removeItem(key);
     },
   } satisfies TemplateStore & { clear(): Promise<void> };
   return store;
 }
 
 export const templateStore: TemplateStore = localStore();
+export const historyStore: TemplateStore = localStore(undefined, HISTORY_KEY);
+
+/** Keeps a rendered clip in the history, named after its main text. Rendering the same thing again moves it to the top. */
+export async function recordRender(params: CaptionParams, store: TemplateStore = historyStore) {
+  const json = JSON.stringify(params);
+  const before = (await store.list()).templates.filter((t) => JSON.stringify(t.params) === json);
+  const text = [...params.lines, params.label].map((s) => s.trim()).find(Boolean) ?? "Untitled";
+  await store.create(text.slice(0, 60).trim(), params);
+  for (const t of before) await store.remove(t.id);
+}

@@ -8,19 +8,22 @@ import type { RenderPhase } from "../../lib/mograph/render/render-clip";
 import type { CaptionParams } from "../../lib/mograph/types";
 import { BrandWordmark } from "./brand-icon";
 
-export type RenderProgress = { phase: RenderPhase; ratio: number; startedAt: number };
+/** `ratio` is the progress of clip number `clip` (from 0) out of `clips`. */
+export type RenderProgress = { phase: RenderPhase; ratio: number; startedAt: number; clip: number; clips: number };
+
+const timeLeft = (s: number) => (s < 90 ? `${Math.ceil(s)} s left` : `${Math.round(s / 60)} min left`);
 
 /** How long the wipe in and out takes; matches .render-screen in globals.css. */
 export const WIPE_MS = 450;
 
 /** Percent, file name and time left. Drawn twice: light on the empty bar, dark on its gold fill. */
-function BarText({ name, className }: { name: string; className: string }) {
+function BarText({ className }: { className: string }) {
   return (
     <div className={`absolute inset-0 flex items-center gap-4 px-5 sm:gap-7 sm:px-8 ${className}`}>
       <span data-text="percent" className="w-[2.6em] shrink-0 text-3xl font-extrabold tabular-nums tracking-[-0.03em] sm:text-5xl">
         0%
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm font-bold sm:text-xl">{name}</span>
+      <span data-text="name" className="min-w-0 flex-1 truncate text-sm font-bold sm:text-xl" />
       <span data-text="left" className="shrink-0 text-sm font-semibold tabular-nums sm:text-base" />
     </div>
   );
@@ -49,6 +52,7 @@ export function RenderScreen({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLCanvasElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const shownRef = useRef(0); // overall progress on screen; carries on from clip to clip
   const done = file !== null;
 
   useEffect(() => {
@@ -74,15 +78,18 @@ export function RenderScreen({
         if (e.textContent !== text) e.textContent = text;
       });
     let request = 0;
-    let shown = 0; // follows the real ratio smoothly; frames finish in bursts
     let last = performance.now();
     let painted = -1;
     let paintedAt = -Infinity;
     let slowness = 16; // average time between ticks; high when the browser draws without a GPU
 
     const tick = (now: number) => {
-      const { phase, ratio, startedAt } = progress.current;
+      const { phase, startedAt, clip, clips } = progress.current;
+      const ratio = (clip + progress.current.ratio) / clips;
+      // follows the real ratio smoothly; frames finish in bursts
+      let shown = shownRef.current;
       shown = still || ratio - shown < 0.0005 ? ratio : shown + (ratio - shown) * (1 - Math.exp((last - now) / 180));
+      shownRef.current = shown;
       slowness += (now - last - slowness) * 0.1;
       last = now;
 
@@ -91,7 +98,7 @@ export function RenderScreen({
       if (now - paintedAt < (slowness > 22 ? 120 : 30)) return;
       paintedAt = now;
 
-      const t = (still ? 0.5 : shown) * params.duration;
+      const t = (still ? 0.5 : Math.min(1, Math.max(0, shown * clips - clip))) * params.duration;
       if (t !== painted) {
         painted = t;
         stage.setTransform(2 / 3, 0, 0, 2 / 3, 0, 0);
@@ -104,8 +111,9 @@ export function RenderScreen({
       const percent = Math.floor(shown * 100);
       bar.setAttribute("aria-valuenow", String(percent));
       write("percent", `${percent}%`);
+      write("name", `${clips > 1 ? `${clip + 1} of ${clips}: ` : ""}${clipFileName(params)}`);
       const left = (((now - startedAt) / 1000) * (1 - ratio)) / ratio;
-      write("left", phase === "prepare" ? "Starting" : ratio > 0.1 ? `${Math.ceil(left)} s left` : "");
+      write("left", phase === "prepare" && clip === 0 ? "Starting" : ratio > 0.1 || clip > 0 ? timeLeft(left) : "");
     };
     loadFont(document.fonts, params.font)
       .catch(() => {}) // the render itself reports a font that fails to load
@@ -153,9 +161,8 @@ export function RenderScreen({
             aria-valuemax={100}
             className="relative min-w-0 flex-1 overflow-hidden bg-[#003c33]"
           >
-            <BarText name={clipFileName(params)} className="text-white" />
+            <BarText className="text-white" />
             <BarText
-              name={clipFileName(params)}
               className="bg-[#f7ca17] text-[#00231e] [clip-path:inset(0_calc(100%-var(--fill,0%))_0_0)]"
             />
           </div>

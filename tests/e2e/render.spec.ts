@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { alphaColumn, appleDecode, frameHashes, openTab, probe, renderAndDownload, setFps, setSlider } from "./helpers";
 
@@ -93,6 +94,74 @@ test("the render screen covers the page, shows progress, and closes by itself af
   await download.saveAs(`${info.outputDir}/a.mov`);
 });
 
+test("a finished render is kept in History and opens again as a new template", async ({ page }) => {
+  const cards = page.locator("article");
+  const history = () => page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "History" }).click();
+  await page.goto("/history");
+  await expect(page.getByText("Nothing rendered yet")).toBeVisible();
+
+  await page.goto("/editor?design=lt-formal");
+  await setSlider(page, "Duration", 2);
+  await setFps(page, 25);
+  await openTab(page, "Text");
+  await page.getByLabel("Name", { exact: true }).fill("Budi Santoso");
+  // the same clip twice is one entry, a changed clip is another
+  for (const title of ["Dosen", "Dosen", "Rektor"]) {
+    await page.getByLabel("Title", { exact: true }).fill(title);
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Render .mov" }).click();
+    await download;
+    await page.keyboard.press("Escape"); // closes the finished screen
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  page.on("dialog", (d) => d.accept()); // unsaved changes
+  await history();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("Budi Santoso");
+  await expect(cards.first()).toContainText("2 s · 25 fps · rendered ");
+
+  await cards.first().getByRole("link", { name: "Open" }).click();
+  await expect(page.getByText("From history")).toBeVisible();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Rektor");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Template name")).toBeVisible(); // saving makes a new template
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+  await history();
+  await cards.first().getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(cards).toHaveCount(1);
+});
+
+test("Bulk renders pasted rows into one zip, and a clip that fails does not cost the others", async ({ page }, info) => {
+  await page.goto("/editor?design=lt-formal");
+  await setSlider(page, "Duration", 2);
+  await setFps(page, 25);
+  await page.getByRole("tab", { name: "Bulk" }).click();
+  await expect(page.getByRole("button", { name: "Render .zip" })).toBeDisabled();
+  await page.getByLabel("Name, clip 1").evaluate((cell) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "Budi\tDosen\r\nSiti\tRektor\r\nGagal\t\r\nBudi\tDekan\r\n");
+    cell.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByLabel("Title, clip 4")).toHaveValue("Dekan");
+
+  // every clip fetches the encoder once; the third one cannot
+  let fetches = 0;
+  await page.route("**/ffmpeg-core.wasm", (r) => (++fetches === 3 ? r.abort() : r.continue()));
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Render 4 clips to .zip" }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe("name-title-clips.zip");
+  await expect(page.getByText("Not in the zip, because they failed: gagal.mov")).toBeVisible();
+  const file = info.outputPath("clips.zip");
+  await download.saveAs(file);
+  expect(execFileSync("unzip", ["-Z1", file]).toString().trim().split("\n")).toEqual(["budi.mov", "siti.mov", "budi-2.mov"]);
+  execFileSync("unzip", ["-q", file, "-d", info.outputDir]); // fails on a wrong checksum
+  expect(probe(`${info.outputDir}/budi-2.mov`)).toMatchObject({ codec_name: "prores", width: 1920, nb_frames: "50" });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("utv-mograph:history:v1")!).templates.length)).toBe(3);
+});
+
 test("Escape cancels the render and closes the screen", async ({ page }) => {
   let downloads = 0;
   page.on("download", () => downloads++);
@@ -107,6 +176,7 @@ test("Escape cancels the render and closes the screen", async ({ page }) => {
   await expect(page.getByText("Render cancelled")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(downloads).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem("utv-mograph:history:v1"))).toBeNull();
 });
 
 test("each design shows its own fields", async ({ page }) => {

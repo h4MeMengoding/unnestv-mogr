@@ -26,7 +26,15 @@ Design docs:
   - `prores-fix.ts`: Apple alpha workaround.
 - `lib/mograph/palettes.ts`: ready-made accent + background pairs for the editor. UNNES colours come from unnes.ac.id's CSS: navy `#002C55`, gold `#F7CA17`, blue `#005CB1`. Design defaults use them, except Name & Title (`lt-formal*`), which keeps the UNNES TV colours it was matched to.
 - `lib/mograph/templates.ts`: saved templates, kept in the browser's localStorage under the key `utv-mograph:templates:v1`. There is no login and no server storage. The UI only uses the `TemplateStore` interface. A later database with login adds a remote store and swaps it in, with no UI change. Every entry is checked with `isCaptionParams` when read and written. `ownerId` is null and reserved for accounts.
+  - History uses the same store under `utv-mograph:history:v1`. `recordRender` adds an entry after every finished render; rendering identical params again replaces the older entry. Opening an entry (`/editor?history=<id>`) starts a new, unsaved template.
+- Bulk (tab in the editor's Settings): one row of texts per clip, rendered one after another into one `.zip`.
+  - `lib/mograph/bulk.ts`: rows, pasted spreadsheet cells, names inside the zip. `components/mograph/bulk-form.tsx`: the table.
+  - `components/mograph/use-render.tsx`: runs single and bulk renders, shows the render screen, downloads the result.
+  - `lib/mograph/render/zip.ts`: stored (uncompressed) zip, with zip64 above 4 GB.
+  - Finished clips wait in Blobs until the zip is built. A private window keeps Blobs in RAM and ran out at about 1.5 GB.
+- `components/mograph/template-library.tsx`: the card list behind both `/my-templates` and `/history`.
 - `components/`: kit components copied from UI-ref (AppShell, Panel, Slider…). `components/mograph/`: app components.
+- Loading skeletons: there is no separate skeleton markup. The real UI renders with placeholder values inside a `.skeleton` wrapper (`app/globals.css`), which covers the values with grey blocks, so it always has the real layout. Make the wrapper `inert` and `aria-hidden` while loading.
 - `components/mograph/render-screen.tsx`: full-page screen while a clip renders. Progress reaches it through a ref and is drawn in one `requestAnimationFrame` loop, not through React state, and the editor preview is paused meanwhile. Keep it light: the render uses almost every CPU thread.
 
 ## Render pipeline: don't break these

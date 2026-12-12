@@ -6,6 +6,7 @@ import { loadFont } from "../../lib/mograph/fonts";
 import { PRESETS } from "../../lib/mograph/presets";
 import { LIMITS, type CaptionParams } from "../../lib/mograph/types";
 import { button } from "../../lib/ui";
+import { GraphicBones } from "./graphic-bones";
 
 const fmt = (t: number) => {
   const m = Math.floor(t / 60);
@@ -129,6 +130,7 @@ export function PreviewCanvas({
           onPointerUp={() => (dragRef.current = null)}
           onPointerCancel={() => (dragRef.current = null)}
         />
+        {loadedFont === null && <GraphicBones x={params.x} y={params.y} />}
         {safe && <SafeMargins />}
       </div>
       <div className="mt-3 flex items-center gap-3">

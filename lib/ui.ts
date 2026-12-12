@@ -38,6 +38,9 @@ export const button = {
     "grid size-11 shrink-0 place-items-center rounded-full border border-[#b4bcc3] text-[#4a535c] disabled:opacity-30",
 } as const;
 
+/** Template card in a grid. */
+export const cardClass = "min-w-0 space-y-3 rounded-2xl border border-[#e1e5e8] bg-white p-3";
+
 export const inputClass =
   "mt-2 w-full rounded-xl border border-[#b4bcc3] bg-white px-3 py-3 text-sm text-[#12161a] outline-none transition placeholder:text-[#6b747d] focus:border-[#003c33] focus:ring-2 focus:ring-[#003c33]/20 disabled:bg-[#eceff1] disabled:text-[#4a535c]";
 

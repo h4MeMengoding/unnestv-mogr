@@ -25,6 +25,9 @@ function shorten(s: string, max = 40) {
   return (cut > 0 ? s.slice(0, cut) : s.slice(0, max)).replace(/-+$/, "");
 }
 
+/** For a bulk render: named after the template. */
+export const zipFileName = (template: string) => [slug(template), "clips.zip"].filter(Boolean).join("-");
+
 /** Named after the main text (the name / headline, `lines[0]`); the label is the fallback. */
 export function clipFileName(p: CaptionParams) {
   return `${shorten(slug(p.lines[0] ?? "") || slug(p.label)) || "clip"}.mov`;

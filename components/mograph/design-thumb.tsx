@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadFont } from "../../lib/mograph/fonts";
 import { PRESETS } from "../../lib/mograph/presets";
 import type { CaptionParams } from "../../lib/mograph/types";
+import { GraphicBones } from "./graphic-bones";
 import { checker } from "./preview-canvas";
 
 /** Small 480×270 preview: paused mid-clip, plays while hovered. */
@@ -43,11 +44,12 @@ export function DesignThumb({ params }: { params: CaptionParams }) {
 
   return (
     <div
-      className={`overflow-hidden rounded-xl ${checker}`}
+      className={`relative overflow-hidden rounded-xl ${checker}`}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
     >
       <canvas ref={ref} width={480} height={270} className="block aspect-video w-full" aria-hidden />
+      {!ready && <GraphicBones x={params.x} y={params.y} />}
     </div>
   );
 }

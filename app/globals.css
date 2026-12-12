@@ -218,3 +218,109 @@ body {
 @keyframes render-rise {
   from { opacity: 0; transform: translateY(8px); }
 }
+
+/*
+ * Loading state. Wrap the real UI, filled with placeholder values, in .skeleton (and make it inert): the layout is the
+ * real one, and the rules below cover every value and control with a grey block. Static titles and tabs stay readable.
+ */
+.skeleton {
+  --bone: #e6eaec;
+}
+
+.skeleton :is(h1, p, label, h2 + span, input[type="range"] + span),
+.skeleton button:not([role="tab"]),
+.skeleton article a {
+  border-color: transparent;
+  color: transparent;
+}
+
+.skeleton :is(h1, p, label, h2 + span, input[type="range"] + span) {
+  width: fit-content;
+  /* one bar per line of text */
+  background: repeating-linear-gradient(transparent 0 0.15lh, var(--bone) 0 0.85lh, transparent 0 1lh);
+}
+
+/* name and badge on a saved card, not the graphic's own placeholder */
+.skeleton article div:not([aria-hidden]) > span {
+  background: linear-gradient(var(--bone) 0 0) center / 100% 70% no-repeat;
+}
+
+.skeleton button:not([role="tab"]),
+.skeleton article a {
+  background: var(--bone);
+  box-shadow: none;
+}
+
+/* Beats the "!" utilities on pressed buttons: for !important rules, an earlier layer wins. */
+@layer base {
+  .skeleton button[aria-pressed="true"] {
+    border-color: transparent !important;
+    background: var(--bone) !important;
+  }
+}
+
+.skeleton :is(h1, p, label, button, article) * {
+  color: transparent;
+}
+
+.skeleton :is(button, article a) > * {
+  visibility: hidden;
+}
+
+/* Text fields keep their box; only the value is covered. */
+.skeleton input:not([type="range"]) {
+  color: transparent;
+  background: linear-gradient(var(--bone) 0 0) 0.75rem center / 45% 0.8em no-repeat #ffffff;
+}
+
+.skeleton input[type="range"] {
+  appearance: none;
+  background: linear-gradient(var(--bone) 0 0) center / 100% 6px no-repeat;
+}
+
+.skeleton input[type="range"]::-webkit-slider-thumb {
+  visibility: hidden;
+}
+
+.skeleton input[type="range"]::-moz-range-thumb {
+  visibility: hidden;
+}
+
+/* As many saved-template cards as fit in one row. */
+.skeleton article:nth-child(n + 2) {
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .skeleton article:nth-child(2) {
+    display: block;
+  }
+}
+
+@media (min-width: 80rem) {
+  .skeleton article:nth-child(3) {
+    display: block;
+  }
+}
+
+/* A soft light passes over the blocks. Color-dodge brightens only light greys, so the dark preview and the titles stay as they are. */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    position: relative;
+    overflow: clip;
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, #000000 35%, #0e0e0e 50%, #000000 65%);
+    mix-blend-mode: color-dodge;
+    animation: skeleton-sweep 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}

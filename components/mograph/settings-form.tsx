@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { PillGroup, Slider } from "../controls";
 import { Notice } from "../feedback";
@@ -10,7 +10,7 @@ import { PRESETS } from "../../lib/mograph/presets";
 import { LIMITS, type CaptionParams, type FontId, type Fps } from "../../lib/mograph/types";
 import { inputClass, labelClass, selectClass } from "../../lib/ui";
 
-const TABS = ["Text", "Style", "Layout", "Timing"] as const;
+const TABS = ["Text", "Style", "Layout", "Timing", "Bulk"] as const;
 type Tab = (typeof TABS)[number];
 
 function TextField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -78,10 +78,13 @@ export function SettingsForm({
   value: p,
   onChange,
   overflow,
+  bulk,
 }: {
   value: CaptionParams;
   onChange: (p: CaptionParams) => void;
   overflow: boolean;
+  /** Content of the Bulk tab. */
+  bulk: ReactNode;
 }) {
   const [tab, setTab] = useState<Tab>("Text");
   const design = PRESETS[p.preset];
@@ -92,7 +95,7 @@ export function SettingsForm({
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Settings" className="grid grid-cols-4 rounded-xl bg-[#f4f6f7] p-1">
+      <div role="tablist" aria-label="Settings" className="grid grid-cols-5 rounded-xl bg-[#f4f6f7] p-1">
         {TABS.map((t) => (
           <button
             key={t}
@@ -109,8 +112,8 @@ export function SettingsForm({
         ))}
       </div>
 
-      {/* shown on every tab: size and position changes can cause it too */}
-      {overflow && <Notice>Text is too long; it has already been shrunk as far as it can go.</Notice>}
+      {/* shown on every tab (Bulk names the rows itself): size and position changes can cause it too */}
+      {overflow && tab !== "Bulk" && <Notice>Text is too long; it has already been shrunk as far as it can go.</Notice>}
 
       <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} className="space-y-4">
         {tab === "Text" && (
@@ -181,6 +184,8 @@ export function SettingsForm({
             />
           </>
         )}
+
+        {tab === "Bulk" && bulk}
 
         {tab === "Timing" && (
           <>
