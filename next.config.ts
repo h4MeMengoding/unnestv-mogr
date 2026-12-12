@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
-// COOP/COEP enable crossOriginIsolated, which ffmpeg.wasm multi-thread needs (SharedArrayBuffer).
+// COOP/COEP enable crossOriginIsolated. The renderer does not need it: it runs several single-thread ffmpeg
+// cores, so it is just as fast over plain http on the local network.
 const nextConfig: NextConfig = {
   async headers() {
     return [

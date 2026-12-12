@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { alphaColumn, appleDecode, openTab, probe, renderAndDownload, setFps, setSlider } from "./helpers";
+import { alphaColumn, appleDecode, frameHashes, openTab, probe, renderAndDownload, setFps, setSlider } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/editor?design=caption-berita");
@@ -15,6 +15,52 @@ test("renders a 2 s / 25 fps caption to ProRes 4444 with alpha", async ({ page }
   expect(probe(path).pix_fmt).toMatch(/^yuva444p/);
 });
 
+test("a 30 s / 60 fps clip where every frame differs renders to the end", async ({ page }, info) => {
+  // 1800 encodes: more than the ffmpeg instances survive without being replaced
+  await page.goto("/editor?design=equalizer");
+  await setSlider(page, "Duration", 30);
+  await setFps(page, 60);
+  const { path } = await renderAndDownload(page, info.outputDir);
+  expect(probe(path)).toMatchObject({ nb_frames: "1800", r_frame_rate: "60/1" });
+});
+
+for (const broken of ["some", "all"] as const)
+  test(`a render finishes when ${broken} encoders fail, as they do when memory runs out`, async ({ page }, info) => {
+    await page.addInitScript((broken) => {
+      Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 6 }); // 4 lanes
+      const Real = Worker;
+      let encoders = 0;
+      window.Worker = class extends Real {
+        private execs = 0;
+        private id: number;
+        constructor(url: string | URL, opts?: WorkerOptions) {
+          super(url, opts);
+          this.id = String(url).includes("/ffmpeg/class/") ? ++encoders : 0;
+        }
+        postMessage(msg: { id?: number; type?: string }, transfer?: unknown) {
+          const breaks = this.id > 0 && this.id <= (broken === "some" ? 2 : 4);
+          if (breaks && msg.type === "EXEC" && ++this.execs === 3 * this.id) {
+            (window as unknown as { broke: number }).broke = ((window as unknown as { broke?: number }).broke ?? 0) + 1;
+            // answer later, like a real worker: the caller registers its handler after posting
+            setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data: { id: msg.id, type: "ERROR", data: "RuntimeError: Aborted(OOM)" } })));
+            return;
+          }
+          super.postMessage(msg, transfer as Transferable[]);
+        }
+      };
+    }, broken);
+    await page.goto("/editor?design=equalizer");
+    await setSlider(page, "Duration", 2);
+    await setFps(page, 25);
+    const { path } = await renderAndDownload(page, info.outputDir);
+    expect(await page.evaluate(() => (window as unknown as { broke: number }).broke)).toBe(broken === "some" ? 2 : 4);
+    expect(probe(path)).toMatchObject({ nb_frames: "50" });
+    // the same frames as an undisturbed render
+    await page.evaluate(() => ((window as unknown as { Worker: unknown }).Worker = Object.getPrototypeOf(Worker)));
+    const { path: clean } = await renderAndDownload(page, `${info.outputDir}/clean`);
+    expect(frameHashes(path)).toEqual(frameHashes(clean));
+  });
+
 test("cancel stops a render and the next render still works", async ({ page }, info) => {
   await setSlider(page, "Duration", 10);
   await setFps(page, 25);
@@ -26,6 +72,41 @@ test("cancel stops a render and the next render still works", async ({ page }, i
   await setSlider(page, "Duration", 2);
   const { path } = await renderAndDownload(page, info.outputDir);
   expect(probe(path)).toMatchObject({ nb_frames: "50", r_frame_rate: "25/1" });
+});
+
+test("the render screen covers the page, shows progress, and closes by itself after the download", async ({ page }, info) => {
+  await setSlider(page, "Duration", 4);
+  await setFps(page, 50);
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Render .mov" }).click();
+  const screen = page.getByRole("dialog", { name: "Rendering" });
+  await expect(screen).toBeVisible();
+  const { width, height } = page.viewportSize()!;
+  expect(await screen.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+  const bar = page.getByRole("progressbar", { name: "Render progress" });
+  await expect.poll(async () => Number(await bar.getAttribute("aria-valuenow"))).toBeGreaterThan(10);
+  const download = await pending;
+  const done = page.getByRole("dialog", { name: "Render finished" });
+  await expect(done).toContainText(download.suggestedFilename());
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 5000 });
+  await expect(page.getByRole("button", { name: "Render .mov" })).toBeFocused();
+  await download.saveAs(`${info.outputDir}/a.mov`);
+});
+
+test("Escape cancels the render and closes the screen", async ({ page }) => {
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await setSlider(page, "Duration", 30);
+  await setFps(page, 60);
+  await page.getByRole("button", { name: "Render .mov" }).click();
+  await expect(page.getByRole("dialog", { name: "Rendering" })).toBeVisible();
+  await page.keyboard.press("Space"); // must not press Cancel
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("dialog", { name: "Rendering" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Render cancelled")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(downloads).toBe(0);
 });
 
 test("each design shows its own fields", async ({ page }) => {
@@ -74,13 +155,15 @@ test("background is picked with two swatch buttons, transparent first", async ({
 });
 
 test("leaving the editor mid-render cancels the render", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("article").first().getByRole("link", { name: "Use template" }).click();
   let downloads = 0;
   page.on("download", () => downloads++);
   await setSlider(page, "Duration", 4);
   await setFps(page, 25);
   await page.getByRole("button", { name: "Render .mov" }).click();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Templates" }).click();
+  await page.goBack(); // the render screen covers the links
   await expect(page).toHaveURL(/\/$/);
   await page.waitForTimeout(12_000); // longer than a 4 s / 25 fps render takes here
   expect(downloads).toBe(0);

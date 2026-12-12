@@ -152,16 +152,27 @@ The COOP/COEP headers stay.
   - Each entry has `ownerId: null`, reserved for accounts.
 - **Damaged entries.** Entries with invalid params are skipped, never thrown, and the gallery shows the skipped count. Writes keep them, so nothing is lost silently. If the whole stored value cannot be parsed, it is copied to a `…:corrupt:<time>` key before the next write replaces it.
 - **Render precision (fix for gradient banding in QuickTime).**
-  - Workers draw on a `float16` canvas and send 16-bit PNGs (`lib/mograph/render/png16.ts`). An 8-bit canvas gives only 221 alpha steps on the caption gradient; this pipeline gives 380, one per row.
+  - Workers draw on a `float16` canvas and send raw `yuva444p10le` (`lib/mograph/render/pixels.ts`). An 8-bit canvas gives only 221 alpha steps on the caption gradient; this pipeline gives 380, one per row.
   - Partial transparency is drawn with `globalAlpha`, because alpha inside `rgba()` strings is rounded to 8 bits.
-  - If the browser has no `float16` canvas, it falls back to the 8-bit PNG path.
+  - If the browser has no `float16` canvas, it falls back to an 8-bit canvas.
 - **Motion blur.** During the first and last 1.4 s of a clip, each frame averages 8 sub-frames over a trailing 180° shutter (`motion-blur.ts`). Held frames are drawn once.
 - **Easing.** Entrances use `smoothOut = cubic-bezier(0.16, 1, 0.3, 1)` over 0.7 s, mirrored for exits.
 - **Speed.**
-  - Up to 4 frame workers run in parallel, and ffmpeg decodes the input with `-threads 4`.
-  - Render times on an M4: 8 s @ 50 fps takes about 18 s; 30 s @ 60 fps takes about 81 s and produces 311 MB.
+  - Lanes run in parallel: one per CPU thread minus two, at most 16, and at most 4 when the browser reports 4 GB of memory or less. Each has a draw worker and a single-thread ffmpeg that encodes one frame per run. ProRes frames are independent, so `mov.ts` can join them afterwards.
+  - Frames with identical pixels are encoded once. Caption Berita has 79 different frames out of 400 at 8 s @ 50 fps.
+  - Frames go to ffmpeg as raw 10-bit YUVA. The earlier 16-bit PNG step took longer than the drawing itself, and so did ffmpeg's own colour conversion.
+  - The GPU only draws. ProRes has no browser GPU encoder (WebCodecs does not support it), and the colour conversion is too small a share to move there.
+  - Render times on an M4, before and after: Caption Berita 8 s @ 50 fps 21.9 s and 4–5 s; Equalizer (every frame differs) 8 s @ 50 fps 23.2 s and 9–13 s; Caption Berita 30 s @ 60 fps 141.8 s and 7.5–14 s.
+  - More lanes than CPU threads do not help: on an M4 (10 threads), 8 to 16 lanes take the same time.
+  - Memory: the tab peaks at about 2 GB with 8 lanes and 3 GB with 16. A lane that fails for lack of memory hands its frame back and stops, and the remaining lanes finish the clip.
+- **Render screen.** Rendering covers the whole page (not the browser's fullscreen mode, whose "press Esc" notice would flash on a 3–10 s render).
+  - The clip plays large on flat grey at the render's own progress. Below it is one thick full-width bar, like a broadcast strip, that fills with gold and carries the percentage, file name and time left.
+  - When the file is ready it downloads at once, the gold rises from the bar over the whole page, the MOGR wordmark draws on it with the file name and size, and the screen closes after 2.7 s. A click or Escape closes it sooner.
+  - Kept plain on purpose: no pulsing dot, corner brackets, film strip or rows of small technical facts. The owner found that version "too AI". Lettering is Montserrat, like the templates.
+  - Cancel and Escape stop the render. Errors close the screen and show a toast, as before.
+  - Not chosen: a giant wordmark filling up (the same for every clip), and a wall of monitors (too much drawing while the CPU is busy).
 - **Alpha in QuickTime and Premiere (`prores-fix.ts`).**
   - ffmpeg.wasm bundles FFmpeg 5.1. Its `prores_ks` writes ProRes 4444 that FFmpeg decodes fine, but Apple's decoder (AVFoundation, used by QuickTime and by Premiere on macOS) shows as fully opaque or refuses to decode.
   - Three upstream bugs cause it, all fixed in FFmpeg 7: bitstream version 0 on alpha frames, a stray `0x40` bit in the alpha byte, and a dropped final alpha run when a slice's last alpha sample differs from the one before it.
-  - Workaround: workers make the last alpha sample of every 128×16 slice equal its left neighbour, and after encoding every frame header is patched (version 1, clean alpha byte, bt709 colour codes).
+  - Workaround: workers make the last alpha sample of every 128×16 slice equal its left neighbour, and every encoded frame gets its header patched (version 1, clean alpha byte, bt709 colour codes).
   - Verified with Apple's decoder (`scripts/apple-decode.swift`, used by the e2e test on macOS). Remove the workaround once ffmpeg.wasm ships FFmpeg 7 or later.

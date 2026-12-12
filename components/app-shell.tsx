@@ -29,7 +29,7 @@ export function AppShell({
   nav: readonly NavItem[];
   activeId: string;
   brandIcon: ReactNode;
-  brand?: string;
+  brand?: ReactNode;
   headerRight?: ReactNode;
   children: ReactNode;
 }) {

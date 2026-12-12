@@ -3,7 +3,7 @@
 /** Time zone used by chart axes, tables and the weekly timeline. */
 export const TIME_ZONE = "Asia/Jakarta";
 
-export const APP_NAME = "utv-mograph";
+export const APP_NAME = "MOGR";
 
 export const headingFont = "font-[Space_Grotesk,Inter,sans-serif]";
 

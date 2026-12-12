@@ -1,19 +1,19 @@
-// Draws every frame of a clip on an OffscreenCanvas and posts it back as PNG bytes.
-// Uses a float16 canvas + 16-bit PNG when the browser supports it, so dark gradients fading to
-// transparent keep their precision (8-bit canvases band them). Frames in motion are motion-blurred.
+// Draws one frame per message on an OffscreenCanvas and posts it back as raw yuva444p10le for ffmpeg.
+// Uses a float16 canvas when the browser supports it, so dark gradients fading to transparent
+// keep their precision (8-bit canvases band them). Frames in motion are motion-blurred.
 import { loadFont } from "../fonts";
 import { PRESETS } from "../presets";
 import type { Ctx2D } from "../presets";
 import type { CaptionParams } from "../types";
 import { sampleTimes } from "./motion-blur";
-import { encodePng16Half } from "./png16";
+import { hashPixels, toYuva444p10 } from "./pixels";
 import { matchSliceEndAlpha } from "./prores-fix";
 
-/** Draw frames start, start + step, … below total. */
-export type WorkerIn = { params: CaptionParams; total: number; start: number; step: number };
+/** `needRaw`: send the pixels even if this worker sent them before. */
+export type WorkerIn = { params: CaptionParams; n: number; needRaw?: boolean };
 export type WorkerOut =
-  | { type: "frame"; n: number; png: ArrayBuffer }
-  | { type: "done" }
+  /** `raw` is left out when this worker has already sent a frame with the same hash. */
+  | { type: "frame"; hash: string; raw?: Uint16Array<ArrayBuffer> }
   | { type: "error"; message: string };
 
 const W = 1920;
@@ -29,53 +29,51 @@ function makeCanvas() {
   return { canvas, ctx, deep };
 }
 
-scope.onmessage = async ({ data }: MessageEvent<WorkerIn>) => {
+const out = makeCanvas();
+const scratch = makeCanvas();
+const sent = new Set<string>();
+
+function drawFrame(params: CaptionParams, n: number) {
+  const { draw, motionBlur = true } = PRESETS[params.preset];
+  const paint = (ctx: Ctx2D, t: number) => {
+    ctx.save();
+    draw(ctx, t, params);
+    ctx.restore();
+  };
+  const times = motionBlur ? sampleTimes(n, params.fps, params.duration) : [n / params.fps];
+  const ctx = out.ctx;
+  ctx.clearRect(0, 0, W, H);
+  if (times.length === 1) return paint(ctx, times[0]);
+  // average the sub-frames: premultiplied sum of each at 1/N
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 1 / times.length;
+  for (const t of times) {
+    scratch.ctx.clearRect(0, 0, W, H);
+    paint(scratch.ctx, t);
+    ctx.drawImage(scratch.canvas, 0, 0);
+  }
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+}
+
+/** The frame's pixels, straight alpha, as 32-bit words. */
+function readPixels() {
+  const settings = out.deep ? ({ pixelFormat: "rgba-float16" } as ImageDataSettings) : undefined;
+  const { buffer, byteOffset, byteLength } = out.ctx.getImageData(0, 0, W, H, settings).data;
+  matchSliceEndAlpha(out.deep ? new Uint16Array(buffer, byteOffset, byteLength / 2) : new Uint8Array(buffer, byteOffset, byteLength), W, H);
+  return new Uint32Array(buffer, byteOffset, byteLength / 4);
+}
+
+scope.onmessage = async ({ data: { params, n, needRaw } }: MessageEvent<WorkerIn>) => {
   try {
-    const { params, total, start, step } = data;
     await loadFont(scope.fonts, params.font);
-    const out = makeCanvas();
-    const scratch = makeCanvas();
-    const { draw, motionBlur = true } = PRESETS[params.preset];
-    const paint = (ctx: Ctx2D, t: number) => {
-      ctx.save();
-      draw(ctx, t, params);
-      ctx.restore();
-    };
-
-    for (let n = start; n < total; n += step) {
-      const times = motionBlur ? sampleTimes(n, params.fps, params.duration) : [n / params.fps];
-      const ctx = out.ctx;
-      ctx.clearRect(0, 0, W, H);
-      if (times.length === 1) paint(ctx, times[0]);
-      else {
-        // average the sub-frames: premultiplied sum of each at 1/N
-        ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = 1 / times.length;
-        for (const t of times) {
-          scratch.ctx.clearRect(0, 0, W, H);
-          paint(scratch.ctx, t);
-          ctx.drawImage(scratch.canvas, 0, 0);
-        }
-        ctx.globalCompositeOperation = "source-over";
-        ctx.globalAlpha = 1;
-      }
-
-      let png: ArrayBuffer;
-      if (out.deep) {
-        const img = ctx.getImageData(0, 0, W, H, { pixelFormat: "rgba-float16" } as ImageDataSettings);
-        const data = img.data as unknown as { buffer: ArrayBuffer; byteOffset: number; length: number };
-        const bits = new Uint16Array(data.buffer, data.byteOffset, data.length);
-        matchSliceEndAlpha(bits, W, H);
-        png = (await encodePng16Half(bits, W, H)).buffer as ArrayBuffer;
-      } else {
-        const img = ctx.getImageData(0, 0, W, H);
-        matchSliceEndAlpha(img.data, W, H);
-        ctx.putImageData(img, 0, 0);
-        png = await (await out.canvas.convertToBlob({ type: "image/png" })).arrayBuffer();
-      }
-      post({ type: "frame", n, png }, [png]);
-    }
-    post({ type: "done" });
+    drawFrame(params, n);
+    const words = readPixels();
+    const hash = hashPixels(words, W, H);
+    if (sent.has(hash) && !needRaw) return post({ type: "frame", hash });
+    sent.add(hash);
+    const raw = toYuva444p10(words, W, H);
+    post({ type: "frame", hash, raw }, [raw.buffer]);
   } catch (e) {
     post({ type: "error", message: e instanceof Error ? e.message : String(e) });
   }

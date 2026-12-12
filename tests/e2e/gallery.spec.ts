@@ -15,11 +15,29 @@ async function saveAsNew(page: Page, design: string, label: string, name: string
 
 test("the gallery lists all built-in designs and opens one in the editor", async ({ page }) => {
   await page.goto("/");
-  for (const name of ["Name & Title", "Name, Title & Institution", "Caption Berita", "Breaking Bar", "Minimal Line", "Pill Tag", "Location Tag", "Quote", "Corner Badge", "Card Shimmer", "Split Reveal", "Live Badge", "News Ticker", "Stacked Bars", "Signature", "Brackets", "Typewriter", "Light Sweep", "Chevron", "Slide Stack", "Circle Badge", "Topic Progress", "Equalizer", "Headline Card", "Social Handle", "Event Tag", "Dot Line", "Ribbon", "Alert Flash", "Outline Trace"])
-    await expect(card(page, name)).toBeVisible();
+  const names = ["Name & Title", "Name, Title & Institution", "Caption Berita", "Breaking Bar", "Minimal Line", "Pill Tag", "Location Tag", "Quote", "Corner Badge", "Card Shimmer", "Split Reveal", "Live Badge", "News Ticker", "Stacked Bars", "Signature", "Brackets", "Typewriter", "Light Sweep", "Chevron", "Slide Stack", "Circle Badge", "Topic Progress", "Equalizer", "Headline Card", "Social Handle", "Event Tag", "Dot Line", "Ribbon", "Alert Flash", "Outline Trace"];
+  const pages = page.getByRole("navigation", { name: "Built-in pages" });
+  // 3 columns × 3 rows
+  for (let i = 0; i < names.length; i += 9) {
+    await expect(pages.getByText(`Page ${i / 9 + 1} of 4`)).toBeVisible();
+    await expect(page.locator("article")).toHaveCount(Math.min(9, names.length - i));
+    for (const name of names.slice(i, i + 9)) await expect(card(page, name)).toBeVisible();
+    if (i + 9 < names.length) await pages.getByRole("button", { name: "Next" }).click();
+  }
+  await expect(pages.getByRole("button", { name: "Next" })).toBeDisabled();
+  for (let i = 0; i < 3; i++) await pages.getByRole("button", { name: "Previous" }).click();
   await card(page, "Breaking Bar").getByRole("link", { name: "Use template" }).click();
   await expect(page).toHaveURL(/\/editor\?design=breaking-bar$/);
   await expect(page.getByLabel("Headline", { exact: true })).toBeVisible();
+});
+
+test("the gallery shows three rows at every width", async ({ page }) => {
+  await page.goto("/");
+  for (const [width, cards, total] of [[1440, 9, 4], [900, 6, 5], [390, 3, 10]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator("article")).toHaveCount(cards);
+    await expect(page.getByText(`Page 1 of ${total}`)).toBeVisible();
+  }
 });
 
 test("save as new, then open it from My templates", async ({ page }) => {

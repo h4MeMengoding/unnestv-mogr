@@ -11,7 +11,7 @@ const SLICE_H = 16;
  * last alpha sample differs from the one before it. Apple's decoder then rejects the frame.
  * Making that sample equal its left neighbour keeps the run non-empty. RGBA pixels, alpha at +3.
  */
-export function matchSliceEndAlpha(px: Uint16Array | Uint8ClampedArray, w: number, h: number) {
+export function matchSliceEndAlpha(px: Uint16Array | Uint8Array, w: number, h: number) {
   for (let y0 = 0; y0 < h; y0 += SLICE_H) {
     const y = Math.min(y0 + SLICE_H - 1, h - 1);
     for (let x0 = 0; x0 < w; x0 += SLICE_W) {
@@ -26,32 +26,24 @@ export function matchSliceEndAlpha(px: Uint16Array | Uint8ClampedArray, w: numbe
 const ICPF = [0x69, 0x63, 0x70, 0x66];
 
 /**
- * Rewrites every ProRes frame header in a .mov in place: bitstream version 1 (version 0 means
- * "no alpha" to Apple), alpha byte without the stray 0x40 bit, and bt709 colour codes instead
- * of "unspecified". Returns the number of frames patched; throws if it is not `expected`.
+ * Takes the ProRes frame out of a one-frame .mov and fixes its header: bitstream version 1 (version 0
+ * means "no alpha" to Apple), alpha byte without the stray 0x40 bit, and bt709 colour codes instead
+ * of "unspecified". Throws if there is no complete frame.
  */
-export function patchProresHeaders(mov: Uint8Array, expected: number): number {
+export function takeProresFrame(mov: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
   const view = new DataView(mov.buffer, mov.byteOffset, mov.byteLength);
-  const isIcpf = (i: number) => i + 8 <= mov.length && ICPF.every((b, k) => mov[i + 4 + k] === b);
-  let start = -1;
   for (let i = 4; i + 4 <= mov.length; i++) {
-    if (mov[i] === ICPF[0] && mov[i + 1] === ICPF[1] && mov[i + 2] === ICPF[2] && mov[i + 3] === ICPF[3]) {
-      start = i - 4;
-      break;
-    }
+    if (!ICPF.every((b, k) => mov[i + k] === b)) continue;
+    const start = i - 4;
+    const size = view.getUint32(start);
+    if (size < 8 + 18 || start + size > mov.length) break;
+    const frame = mov.slice(start, start + size);
+    const h = 8; // frame header, after the size and "icpf"
+    frame[h + 2] = 0;
+    frame[h + 3] = 1;
+    frame[h + 14] = frame[h + 15] = frame[h + 16] = 1;
+    frame[h + 17] &= 0x0f;
+    return frame;
   }
-  let n = 0;
-  for (let i = start; i >= 0 && isIcpf(i); ) {
-    const size = view.getUint32(i);
-    const h = i + 8;
-    if (size < 8 + 18 || i + size > mov.length) break;
-    mov[h + 2] = 0;
-    mov[h + 3] = 1;
-    mov[h + 14] = mov[h + 15] = mov[h + 16] = 1;
-    mov[h + 17] &= 0x0f;
-    n++;
-    i += size;
-  }
-  if (n !== expected) throw new Error(`ProRes fix: patched ${n} of ${expected} frames`);
-  return n;
+  throw new Error("ProRes fix: no complete frame in the encoder output");
 }

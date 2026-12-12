@@ -2,14 +2,12 @@ import { expect, test } from "vitest";
 import { PRESETS } from "@/lib/mograph/presets";
 import { buildArgs, clipFileName, frameCount } from "@/lib/mograph/render/ffmpeg-args";
 
-test("buildArgs encodes PNG frames to ProRes 4444 with alpha and bt709 tags", () => {
+test("buildArgs encodes one raw frame to ProRes 4444 with alpha and bt709 tags", () => {
   expect(buildArgs(50)).toEqual([
-    "-filter_threads", "1",
-    "-threads", "4", "-framerate", "50", "-i", "f%05d.png",
-    "-vf", "scale=out_color_matrix=bt709:out_range=tv",
-    "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "16", "-vendor", "apl0",
-    "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-    "out.mov",
+    "-f", "rawvideo", "-pixel_format", "yuva444p10le", "-video_size", "1920x1080", "-framerate", "50", "-i", "frame.yuv",
+    "-c:v", "prores_ks", "-profile:v", "4444", "-alpha_bits", "16", "-vendor", "apl0",
+    "-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+    "-y", "out.mov",
   ]);
 });
 

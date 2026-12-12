@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Copy, FolderOpen, LayoutGrid, Pin, Trash2 } from "lucide-react";
+import { Copy, FolderOpen, Pin, Trash2 } from "lucide-react";
 import { AppShell, EmptyState, PageHeader } from "../components/app-shell";
+import { BrandIcon, BrandWordmark } from "../components/mograph/brand-icon";
 import { Badge, ConfirmDialog, Notice, Toasts, useToasts } from "../components/feedback";
 import { DesignThumb } from "../components/mograph/design-thumb";
 import { nav } from "../components/mograph/nav";
+import { PagedGrid } from "../components/mograph/paged-grid";
 import { templateStore } from "../lib/mograph/templates";
 import { PRESETS } from "../lib/mograph/presets";
 import type { SavedTemplate } from "../lib/mograph/types";
@@ -60,12 +62,12 @@ export default function Gallery() {
   }
 
   return (
-    <AppShell nav={nav} activeId="templates" brandIcon={<LayoutGrid size={17} />}>
+    <AppShell nav={nav} activeId="templates" brandIcon={<BrandIcon />} brand={<BrandWordmark />}>
       <PageHeader title="Templates" subtitle={["Pick a template to start", "1920×1080", "ProRes 4444 with alpha"]} />
 
       <section className="space-y-3">
         <SectionTitle>Built-in</SectionTitle>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PagedGrid label="Built-in pages">
           {Object.values(PRESETS)
             .toSorted((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
             .map((d) => (
@@ -87,7 +89,7 @@ export default function Gallery() {
               </Link>
             </article>
           ))}
-        </div>
+        </PagedGrid>
       </section>
 
       <section className="space-y-3">
@@ -97,7 +99,7 @@ export default function Gallery() {
           <EmptyState title="No saved templates yet">Open a built-in template, edit it, then choose &quot;Save as new&quot;.</EmptyState>
         )}
         {saved && saved.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <PagedGrid label="My templates pages">
             {saved.map((t) => (
               <article key={t.id} className={cardClass}>
                 <DesignThumb params={t.params} />
@@ -126,7 +128,7 @@ export default function Gallery() {
                 </div>
               </article>
             ))}
-          </div>
+          </PagedGrid>
         )}
       </section>
 

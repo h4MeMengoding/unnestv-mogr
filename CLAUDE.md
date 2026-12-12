@@ -17,30 +17,33 @@ Design docs:
 
 - `lib/mograph/presets/`: 30 designs. Each has `draw(ctx, t, params)` and `fit`. The code says "preset"; the UI says "template". `kit.ts` holds the helpers the newer designs share (text rows, shapes, loop timing via `cycle`/`loopEnv`, default params via `base`).
 - `lib/mograph/render/`:
-  - `frames.worker.ts`: draws frames in up to 4 workers.
-  - `png16.ts`: 16-bit PNG encoder.
+  - `render-clip.ts`: orchestrates the render. One lane per CPU thread minus two, at most 16 (`laneCount` in `capability.ts`), each with one draw worker and one single-thread ffmpeg. One frame per ffmpeg run. A lane that fails hands its frame back and the others finish the clip.
+  - `frames.worker.ts`: draws a frame, hashes it and converts it for ffmpeg.
+  - `pixels.ts`: canvas pixels to raw `yuva444p10le`, and the pixel hash.
+  - `mov.ts`: joins the one-frame `.mov` files into the final clip.
   - `motion-blur.ts`: sub-frame motion blur.
   - `ffmpeg-args.ts`: the ffmpeg command line.
   - `prores-fix.ts`: Apple alpha workaround.
-  - `render-clip.ts`: orchestrates the render.
 - `lib/mograph/palettes.ts`: ready-made accent + background pairs for the editor. UNNES colours come from unnes.ac.id's CSS: navy `#002C55`, gold `#F7CA17`, blue `#005CB1`. Design defaults use them, except Name & Title (`lt-formal*`), which keeps the UNNES TV colours it was matched to.
 - `lib/mograph/templates.ts`: saved templates, kept in the browser's localStorage under the key `utv-mograph:templates:v1`. There is no login and no server storage. The UI only uses the `TemplateStore` interface. A later database with login adds a remote store and swaps it in, with no UI change. Every entry is checked with `isCaptionParams` when read and written. `ownerId` is null and reserved for accounts.
 - `components/`: kit components copied from UI-ref (AppShell, Panel, Slider…). `components/mograph/`: app components.
+- `components/mograph/render-screen.tsx`: full-page screen while a clip renders. Progress reaches it through a ref and is drawn in one `requestAnimationFrame` loop, not through React state, and the editor preview is paused meanwhile. Keep it light: the render uses almost every CPU thread.
 
 ## Render pipeline: don't break these
 
 - **ffmpeg.wasm is FFmpeg 5.1.**
-  - `-filter_threads 1` is required, or the render hangs.
-  - `-threads 4` on the input is safe.
-  - COOP/COEP headers in `next.config.ts` must stay.
+  - One instance dies after about 147 `exec()` calls. `render-clip.ts` replaces it every 100 (`MAX_EXECS`).
+  - The wasm core is fetched once and shared as a blob URL. Parallel requests for it fail in Chrome's disk cache.
+  - The single-thread core is used on purpose. Several of them are as fast as the multi-thread core, and they also work over plain http on the LAN, where `crossOriginIsolated` is false.
+- **Equal frames are encoded once.** Frames with the same pixel hash share their encoded bytes. Most designs stand still for most of the clip, so keep the hold phase free of tiny movements: they make every frame unique and the render several times slower.
 - **16-bit precision.**
-  - Workers draw on a `float16` OffscreenCanvas and send 16-bit PNGs. An 8-bit canvas bands transparent gradients.
+  - Workers draw on a `float16` OffscreenCanvas and send raw 10-bit YUVA. An 8-bit canvas bands transparent gradients.
   - Draw partial transparency with `globalAlpha`, never with `rgba()` alpha. Canvas rounds the alpha in color strings to 8 bits.
 - **Apple / Premiere alpha.**
   - FFmpeg 5.1's `prores_ks` writes ProRes alpha that FFmpeg decodes fine but Apple's decoder (QuickTime, Premiere on macOS) shows as opaque or rejects.
   - `prores-fix.ts` works around it in two places:
-    - In the worker, `matchSliceEndAlpha` runs before the PNG is encoded.
-    - In `render-clip.ts`, `patchProresHeaders` runs after encoding.
+    - In the worker, `matchSliceEndAlpha` runs before the pixels are hashed and converted.
+    - In `render-clip.ts`, `takeProresFrame` runs after each frame is encoded.
   - Remove it only when ffmpeg.wasm ships FFmpeg 7 or later.
 - **Verify alpha with Apple's decoder, not only ffmpeg.**
   - ffmpeg tolerates the encoder bugs, so an ffmpeg-only check passes on broken files.

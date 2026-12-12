@@ -45,8 +45,11 @@ export function PreviewCanvas({
   params,
   onFit,
   onMove,
+  paused = false,
 }: {
   params: CaptionParams;
+  /** Stop drawing, e.g. while the render screen covers the preview and needs the CPU. */
+  paused?: boolean;
   onFit?: (overflow: boolean) => void;
   onMove?: (pos: { x: number; y: number }) => void;
 }) {
@@ -80,7 +83,7 @@ export function PreviewCanvas({
   }, [params, ready, onFit]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || paused) return;
     const ctx = canvasRef.current!.getContext("2d")!;
     let frame = 0;
     let last = performance.now();
@@ -98,7 +101,7 @@ export function PreviewCanvas({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, ready]);
+  }, [playing, ready, paused]);
 
   return (
     <div>

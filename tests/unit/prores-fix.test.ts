@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { matchSliceEndAlpha, patchProresHeaders, SLICE_W } from "@/lib/mograph/render/prores-fix";
+import { matchSliceEndAlpha, SLICE_W, takeProresFrame } from "@/lib/mograph/render/prores-fix";
 
 test("the last alpha sample of every 128×16 slice equals the one before it", () => {
   const w = 300, h = 40; // 3 slices across (last one partial), 3 slice rows (last one partial)
@@ -15,31 +15,24 @@ test("the last alpha sample of every 128×16 slice equals the one before it", ()
   expect(a(SLICE_W - 1, 14)).toBe((14 * w + SLICE_W - 1) % 7);
 });
 
-function fakeMov(frames: number) {
-  const parts: number[] = [...Buffer.from("\x00\x00\x00\x08wide\x00\x00\x00\x00mdat")];
-  for (let f = 0; f < frames; f++) {
-    const size = 8 + 148 + 10;
-    const fr = new Uint8Array(size);
-    new DataView(fr.buffer).setUint32(0, size);
-    fr.set(Buffer.from("icpf"), 4);
-    fr.set([0x00, 0x94, 0x00, 0x00], 8); // header size, version 0
-    fr.set([0x02, 0x02, 0x02, 0x42], 8 + 14); // primaries, trc, matrix, alpha byte
-    parts.push(...fr);
-  }
-  return new Uint8Array(parts);
+function fakeMov() {
+  const size = 8 + 148 + 10;
+  const fr = new Uint8Array(size);
+  new DataView(fr.buffer).setUint32(0, size);
+  fr.set(Buffer.from("icpf"), 4);
+  fr.set([0x00, 0x94, 0x00, 0x00], 8); // header size, version 0
+  fr.set([0x02, 0x02, 0x02, 0x42], 8 + 14); // primaries, trc, matrix, alpha byte
+  return new Uint8Array([...Buffer.from("\x00\x00\x00\x08wide\x00\x00\x00\xaemdat"), ...fr, ...Buffer.from("\x00\x00\x00\x08moov")]);
 }
 
-test("frame headers get version 1, a clean alpha byte and bt709 colour codes", () => {
-  const mov = fakeMov(3);
-  expect(patchProresHeaders(mov, 3)).toBe(3);
-  let i = 16;
-  for (let f = 0; f < 3; f++) {
-    expect(Array.from(mov.slice(i + 8 + 2, i + 8 + 4))).toEqual([0, 1]);
-    expect(Array.from(mov.slice(i + 8 + 14, i + 8 + 18))).toEqual([1, 1, 1, 0x02]);
-    i += 166;
-  }
+test("takes the frame out, with version 1, a clean alpha byte and bt709 colour codes", () => {
+  const frame = takeProresFrame(fakeMov());
+  expect(frame.length).toBe(166);
+  expect(Array.from(frame.slice(8 + 2, 8 + 4))).toEqual([0, 1]);
+  expect(Array.from(frame.slice(8 + 14, 8 + 18))).toEqual([1, 1, 1, 0x02]);
 });
 
-test("a frame count mismatch is an error, not a silently half-patched file", () => {
-  expect(() => patchProresHeaders(fakeMov(2), 3)).toThrow(/2 of 3/);
+test("a missing or cut-off frame is an error, not a silently broken file", () => {
+  expect(() => takeProresFrame(new Uint8Array(64))).toThrow(/no complete frame/);
+  expect(() => takeProresFrame(fakeMov().slice(0, 100))).toThrow(/no complete frame/);
 });

@@ -32,6 +32,14 @@ export async function renderAndDownload(page: Page, dir: string): Promise<{ path
   return { path, download };
 }
 
+/** One checksum per decoded frame. */
+export const frameHashes = (file: string) =>
+  execFileSync("ffmpeg", ["-v", "error", "-i", file, "-f", "framemd5", "-"])
+    .toString()
+    .split("\n")
+    .filter((l) => l && !l.startsWith("#"))
+    .map((l) => l.split(",").pop()!.trim());
+
 /** Alpha (0–65535) down one pixel column of frame n, decoded at 16 bits per channel. */
 export function alphaColumn(file: string, n: number, x: number, y0: number, y1: number) {
   const raw = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-vf", `select=eq(n\\,${n})`, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba64le", "-"], { maxBuffer: 64 << 20 });

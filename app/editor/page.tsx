@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Clapperboard, Save, SquarePlus } from "lucide-react";
+import { ArrowLeft, Save, SquarePlus } from "lucide-react";
 import { AppShell, PageHeader } from "../../components/app-shell";
+import { BrandIcon, BrandWordmark } from "../../components/mograph/brand-icon";
 import { Banner, Toasts, useToasts } from "../../components/feedback";
 import { Panel } from "../../components/panel";
 import { NameDialog } from "../../components/mograph/name-dialog";
@@ -29,6 +30,7 @@ export default function Editor() {
   const [warn, setWarn] = useState(false);
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [rendering, setRendering] = useState(false);
   const { toasts, push, dismiss } = useToasts();
 
   // read the URL once on load: ?template=<id> (saved) or ?design=<id> (built-in)
@@ -103,7 +105,7 @@ export default function Editor() {
 
   const design = PRESETS[(params ?? fallback).preset];
   return (
-    <AppShell nav={nav} activeId="editor" brandIcon={<Clapperboard size={17} />}>
+    <AppShell nav={nav} activeId="editor" brandIcon={<BrandIcon />} brand={<BrandWordmark />}>
       <Link href="/" className="inline-flex items-center gap-2 text-[13px] text-[#69737c] hover:text-[#17171c]">
         <ArrowLeft size={14} />
         All templates
@@ -123,11 +125,11 @@ export default function Editor() {
           <div className="min-w-0 space-y-5 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:self-start xl:overflow-y-auto">
             <Panel title="Preview" meta={`${params.duration} s`}>
               <div className="p-4 sm:p-5">
-                <PreviewCanvas params={params} onFit={onFit} onMove={onMove} />
+                <PreviewCanvas params={params} onFit={onFit} onMove={onMove} paused={rendering} />
               </div>
             </Panel>
             <Panel title="Render">
-              <RenderPanel params={params} toast={push} />
+              <RenderPanel params={params} toast={push} onRendering={setRendering} />
             </Panel>
           </div>
           <div className="min-w-0 space-y-5">
