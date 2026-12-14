@@ -3,6 +3,15 @@ import type { NextConfig } from "next";
 // COOP/COEP enable crossOriginIsolated. The renderer does not need it: it runs several single-thread ffmpeg
 // cores, so it is just as fast over plain http on the local network.
 const nextConfig: NextConfig = {
+  // Usage statistics go through this domain to PostHog's EU region (lib/analytics.ts). For a US project, change "eu" to "us" here and there.
+  async rewrites() {
+    return [
+      { source: "/u/static/:path*", destination: "https://eu-assets.i.posthog.com/static/:path*" },
+      { source: "/u/array/:path*", destination: "https://eu-assets.i.posthog.com/array/:path*" },
+      { source: "/u/:path*", destination: "https://eu.i.posthog.com/:path*" },
+    ];
+  },
+  skipTrailingSlashRedirect: true, // PostHog's paths end with a slash
   async headers() {
     return [
       {

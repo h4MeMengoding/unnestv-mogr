@@ -4,6 +4,7 @@ import "@fontsource/space-grotesk/400.css";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import { BrandFavicon } from "../components/mograph/brand-favicon";
+import { analyticsOn } from "../lib/analytics";
 import { APP_NAME } from "../lib/ui";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <a className="underline underline-offset-4 hover:text-[#17171c]" href="https://github.com/ffmpegwasm/ffmpeg.wasm">
             Built with ffmpeg.wasm
           </a>
+          {analyticsOn && <span>Collects anonymous usage statistics, never your text or videos</span>}
         </footer>
       </body>
     </html>

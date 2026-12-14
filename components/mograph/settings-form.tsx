@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { PillGroup, Slider } from "../controls";
 import { Notice } from "../feedback";
+import { track } from "../../lib/analytics";
 import { FONTS } from "../../lib/mograph/fonts";
 import { PALETTES, paletteOf } from "../../lib/mograph/palettes";
 import { PRESETS } from "../../lib/mograph/presets";
@@ -57,7 +58,10 @@ function PalettePicker({ p, onPick }: { p: CaptionParams; onPick: (c: { accent: 
             aria-label={x.name}
             title={x.name}
             aria-pressed={on}
-            onClick={() => onPick({ accent: x.accent, background: x.background })}
+            onClick={() => {
+              onPick({ accent: x.accent, background: x.background });
+              track("palette_picked", { template: PRESETS[p.preset].name, palette: x.name });
+            }}
             className={`relative grid aspect-[4/3] place-items-center overflow-hidden rounded-lg ring-offset-2 ${
               on ? "ring-2 ring-[#003c33]" : "ring-1 ring-black/10 hover:ring-2 hover:ring-[#9fb3ae]"
             }`}
@@ -155,7 +159,10 @@ export function SettingsForm({
                 id="field-font"
                 className={`${selectClass} mt-2 w-full`}
                 value={p.font}
-                onChange={(e) => set({ font: e.target.value as FontId })}
+                onChange={(e) => {
+                  set({ font: e.target.value as FontId });
+                  track("font_picked", { template: design.name, font: FONTS[e.target.value as FontId].label });
+                }}
               >
                 {(Object.keys(FONTS) as FontId[]).map((id) => (
                   <option key={id} value={id}>

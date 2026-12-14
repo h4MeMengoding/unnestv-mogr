@@ -32,6 +32,10 @@ Design docs:
   - `components/mograph/use-render.tsx`: runs single and bulk renders, shows the render screen, downloads the result.
   - `lib/mograph/render/zip.ts`: stored (uncompressed) zip, with zip64 above 4 GB.
   - Finished clips wait in Blobs until the zip is built. A private window keeps Blobs in RAM and ran out at about 1.5 GB.
+- `lib/analytics.ts`: anonymous usage statistics with PostHog (EU), sent through `/u` on our own domain (rewrites in `next.config.ts`). Started by `instrumentation-client.ts`.
+  - Off unless `NEXT_PUBLIC_POSTHOG_KEY` is set at build time. Set it only for Production in Vercel, so local work and tests send nothing.
+  - Never send text the user typed, or names made from it. That includes saved template names and clip file names (also inside error messages). Automatic click capture covers buttons and links only, so do not put user text in those.
+  - Add a new event to the `Events` type first, then call `track`.
 - `components/mograph/template-library.tsx`: the card list behind both `/my-templates` and `/history`.
 - `components/`: kit components copied from UI-ref (AppShell, Panel, Slider…). `components/mograph/`: app components.
 - Loading skeletons: there is no separate skeleton markup. The real UI renders with placeholder values inside a `.skeleton` wrapper (`app/globals.css`), which covers the values with grey blocks, so it always has the real layout. Make the wrapper `inert` and `aria-hidden` while loading.

@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ToastKind } from "../feedback";
+import { track } from "../../lib/analytics";
 import { uniqueNames } from "../../lib/mograph/bulk";
 import { clipFileName } from "../../lib/mograph/render/ffmpeg-args";
+import { PRESETS } from "../../lib/mograph/presets";
 import { renderClip } from "../../lib/mograph/render/render-clip";
 import { zipEntry, zipParts, type ZipEntry } from "../../lib/mograph/render/zip";
 import type { CaptionParams } from "../../lib/mograph/types";
@@ -62,6 +64,17 @@ export function useRender(toast: (kind: ToastKind, message: string) => void, onR
     const done: CaptionParams[] = [];
     const entries: ZipEntry[] = [];
     const failed: string[] = [];
+    let cause: unknown; // of a failed clip, without its file name
+    const stats = {
+      template: PRESETS[clips[0].preset].name,
+      kind: zipName ? ("bulk" as const) : ("single" as const),
+      clips: clips.length,
+      duration: clips[0].duration,
+      fps: clips[0].fps,
+      cpu_threads: navigator.hardwareConcurrency,
+    };
+    const seconds = () => Math.round((performance.now() - progress.current.startedAt) / 100) / 10;
+    track("render_started", stats);
     try {
       let blob: Blob | undefined;
       for (const [clip, params] of clips.entries()) {
@@ -77,6 +90,7 @@ export function useRender(toast: (kind: ToastKind, message: string) => void, onR
         } catch (e) {
           // one bad clip does not cost the others in the archive
           if (isAbort(e) || !zipName) throw e;
+          cause = e;
           failed.push(`${names[clip]} (${message(e)})`);
         }
       }
@@ -88,13 +102,19 @@ export function useRender(toast: (kind: ToastKind, message: string) => void, onR
       download(blob!, name);
       setScreen({ params: done.at(-1)!, file: { name, size }, closing: false });
       onRendered(done);
+      track("render_finished", { ...stats, seconds: seconds(), failed_clips: failed.length });
       toast("success", `Done: ${name} (${zipName ? `${done.length} clips, ` : ""}${size})`);
       if (failed.length > 0) toast("error", `Not in the zip, because they failed: ${failed.join(", ")}`);
       timers.current = [window.setTimeout(close, OUTRO_MS)];
       return true;
     } catch (e) {
-      if (isAbort(e)) toast("info", "Render cancelled");
-      else toast("error", `Render failed: ${message(e)}`);
+      if (isAbort(e)) {
+        track("render_cancelled", { ...stats, seconds: seconds() });
+        toast("info", "Render cancelled");
+      } else {
+        track("render_failed", { ...stats, seconds: seconds(), error: message(cause ?? e) });
+        toast("error", `Render failed: ${message(e)}`);
+      }
       close();
       return false;
     } finally {

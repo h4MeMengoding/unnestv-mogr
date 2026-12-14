@@ -143,3 +143,16 @@ test("the editor's loading skeleton has the layout of the loaded page and hides 
   expect(await boxes(still)).toEqual(await boxes(page));
   await context.close();
 });
+
+test("without a key, no usage statistics are sent", async ({ page }) => {
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname.startsWith("/u/")) sent.push(r.url());
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Use template" }).first().click();
+  await expect(page.getByRole("button", { name: "Render .mov" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(sent).toEqual([]);
+  await expect(page.getByText("anonymous usage statistics")).toHaveCount(0);
+});

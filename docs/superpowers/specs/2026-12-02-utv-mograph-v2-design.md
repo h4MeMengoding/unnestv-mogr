@@ -157,6 +157,9 @@ The COOP/COEP headers stay.
 - **Bulk render.** The editor's Settings have a Bulk tab: a small table with one row of texts per clip, at most 100. Rows can be pasted from Excel or Google Sheets. All clips share the open template's style, layout and timing, and download as one `.zip`.
   - The row being edited shows in the preview, and rows with text that does not fit are named.
   - A clip that fails is left out and reported; the others are still delivered. Cancel stops everything and downloads nothing.
+- **Usage statistics.** PostHog, chosen over Umami (clicks must be tagged one by one) and Google Analytics 4 (harder to set up, usually needs a cookie banner).
+  - Recorded: page views, clicks on buttons and links, the design opened, renders (started, finished, cancelled, failed, with time taken), saved templates, bulk pastes, palette and font picks.
+  - Anonymous: a random visitor id in localStorage, no cookies, no names, no typed text, no session recording. The footer says so when it is on.
 - **Damaged entries.** Entries with invalid params are skipped, never thrown, and the gallery shows the skipped count. Writes keep them, so nothing is lost silently. If the whole stored value cannot be parsed, it is copied to a `…:corrupt:<time>` key before the next write replaces it.
 - **Render precision (fix for gradient banding in QuickTime).**
   - Workers draw on a `float16` canvas and send raw `yuva444p10le` (`lib/mograph/render/pixels.ts`). An 8-bit canvas gives only 221 alpha steps on the caption gradient; this pipeline gives 380, one per row.

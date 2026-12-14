@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FileArchive, Plus, Trash2, X } from "lucide-react";
+import { track } from "../../lib/analytics";
 import { applyRow, bulkColumns, isFilled, MAX_ROWS, MAX_TEXT, parseCells, pasteCells, type BulkRow } from "../../lib/mograph/bulk";
 import { loadFont } from "../../lib/mograph/fonts";
 import { PRESETS } from "../../lib/mograph/presets";
@@ -117,6 +118,7 @@ export function BulkForm({
                         if (cells.length === 1 && cells[0].length === 1) return; // plain text: let the browser insert it
                         e.preventDefault();
                         update(pasteCells(rows, cells, i, j, columns.length));
+                        track("bulk_pasted", { template: PRESETS[params.preset].name, rows: cells.length });
                       }}
                       onKeyDown={(e) => {
                         if (e.key !== "Enter" || e.nativeEvent.isComposing) return;

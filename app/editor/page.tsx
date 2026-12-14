@@ -15,6 +15,7 @@ import { PreviewCanvas } from "../../components/mograph/preview-canvas";
 import { RenderPanel } from "../../components/mograph/render-panel";
 import { SettingsForm } from "../../components/mograph/settings-form";
 import { useRender } from "../../components/mograph/use-render";
+import { track } from "../../lib/analytics";
 import { applyRow, isFilled, type BulkRow } from "../../lib/mograph/bulk";
 import { historyStore, recordRender, templateStore } from "../../lib/mograph/templates";
 import { zipFileName } from "../../lib/mograph/render/ffmpeg-args";
@@ -63,6 +64,7 @@ export default function Editor() {
           if (id) setTemplate({ id: t.id, name: t.name });
           else setFromHistory(true);
           start(t.params);
+          track("template_opened", { template: PRESETS[t.params.preset].name, source: id ? "saved" : "history" });
         })
         .catch((e: Error) => {
           push("error", `Could not open the template: ${e.message}`);
@@ -70,7 +72,9 @@ export default function Editor() {
         });
     } else {
       const design = q.get("design");
-      start(design && Object.hasOwn(PRESETS, design) ? PRESETS[design as PresetId].defaults : fallback);
+      const picked = design && Object.hasOwn(PRESETS, design) ? PRESETS[design as PresetId] : null;
+      start(picked?.defaults ?? fallback);
+      if (picked) track("template_opened", { template: picked.name, source: "built-in" });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -103,6 +107,7 @@ export default function Editor() {
     try {
       await templateStore.update(template.id, { params });
       setSavedJson(JSON.stringify(params));
+      track("template_saved", { template: design.name, as: "update" });
       push("success", `Saved "${template.name}"`);
     } catch (e) {
       push("error", `Save failed: ${(e as Error).message}`);
@@ -118,6 +123,7 @@ export default function Editor() {
       setTemplate({ id: t.id, name: t.name });
       setSavedJson(JSON.stringify(params));
       router.replace(`/editor?template=${t.id}`);
+      track("template_saved", { template: design.name, as: "new" });
       push("success", `Saved "${t.name}"`);
     } catch (e) {
       push("error", `Save failed: ${(e as Error).message}`);
